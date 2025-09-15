@@ -1,0 +1,4025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StockMaster Pro - Multi-Device Sync</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * { font-family: 'Inter', sans-serif; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .card-hover:hover { transform: translateY(-4px); box-shadow: 0 20px 40px rgba(0,0,0,0.1); }
+        .animate-pulse-slow { animation: pulse 3s infinite; }
+        
+        /* Mobile-first responsive design */
+        @media (max-width: 768px) {
+            .mobile-stack { flex-direction: column !important; }
+            .mobile-full { width: 100% !important; }
+            .mobile-text-sm { font-size: 0.875rem !important; }
+            .mobile-p-2 { padding: 0.5rem !important; }
+            .mobile-p-4 { padding: 1rem !important; }
+            .mobile-px-2 { padding-left: 0.5rem !important; padding-right: 0.5rem !important; }
+            .mobile-py-2 { padding-top: 0.5rem !important; padding-bottom: 0.5rem !important; }
+            .mobile-gap-2 { gap: 0.5rem !important; }
+            .mobile-space-x-1 > * + * { margin-left: 0.25rem !important; }
+            .mobile-hidden { display: none !important; }
+            .mobile-block { display: block !important; }
+            
+            /* Header adjustments */
+            .header-mobile { padding: 1rem 0.5rem !important; }
+            .header-title { font-size: 1.5rem !important; }
+            .header-subtitle { font-size: 0.75rem !important; }
+            
+            /* Navigation tabs */
+            .nav-mobile { padding: 0 0.5rem !important; }
+            .tab-mobile { padding: 0.75rem 0.5rem !important; font-size: 0.875rem !important; }
+            
+            /* Cards and forms */
+            .card-mobile { margin: 0.5rem !important; border-radius: 1rem !important; }
+            .form-mobile { padding: 1rem !important; }
+            .input-mobile { padding: 0.75rem !important; font-size: 1rem !important; }
+            .button-mobile { padding: 0.75rem 1rem !important; font-size: 0.875rem !important; }
+            
+            /* Tables */
+            .table-mobile { font-size: 0.875rem !important; }
+            .table-mobile td, .table-mobile th { padding: 0.5rem !important; }
+            
+            /* Modals */
+            .modal-mobile { margin: 0.5rem !important; max-height: 95vh !important; }
+            .modal-content-mobile { padding: 1rem !important; }
+            
+            /* Stats grid */
+            .stats-mobile { grid-template-columns: repeat(2, 1fr) !important; gap: 0.5rem !important; }
+            
+            /* Form grid */
+            .form-grid-mobile { grid-template-columns: 1fr !important; }
+            
+            /* Button groups */
+            .button-group-mobile { flex-direction: column !important; gap: 0.5rem !important; }
+            .button-group-mobile button { width: 100% !important; }
+        }
+        
+        /* Tablet adjustments */
+        @media (min-width: 769px) and (max-width: 1024px) {
+            .tablet-grid-2 { grid-template-columns: repeat(2, 1fr) !important; }
+            .tablet-p-6 { padding: 1.5rem !important; }
+        }
+        
+        /* Desktop optimizations */
+        @media (min-width: 1025px) {
+            .desktop-grid-4 { grid-template-columns: repeat(4, 1fr) !important; }
+            .desktop-p-8 { padding: 2rem !important; }
+        }
+        
+        .notification { 
+            position: fixed; 
+            top: 20px; 
+            right: 20px; 
+            z-index: 1000; 
+            padding: 12px 20px; 
+            border-radius: 12px; 
+            color: white; 
+            font-weight: 600;
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+        }
+        .notification.show { transform: translateX(0); }
+        .notification.success { background: linear-gradient(135deg, #10b981, #047857); }
+        .notification.error { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+        .notification.warning { background: linear-gradient(135deg, #f59e0b, #d97706); }
+        .notification.info { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+        
+        .sync-indicator {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            z-index: 999;
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            display: none;
+        }
+        
+        .sync-indicator.show { display: flex; align-items: center; }
+        .sync-indicator i { margin-right: 8px; }
+        
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .spin { animation: spin 1s linear infinite; }
+        
+        .pulse-green { animation: pulse-green 2s infinite; }
+        @keyframes pulse-green {
+            0%, 100% { background-color: #10b981; }
+            50% { background-color: #059669; }
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <!-- Sync Indicator -->
+    <div id="syncIndicator" class="sync-indicator">
+        <i class="fas fa-sync spin"></i>
+        <span>Syncing...</span>
+    </div>
+
+    <!-- Header -->
+    <header class="gradient-bg text-white shadow-2xl">
+        <div class="container mx-auto px-4 py-6 header-mobile">
+            <div class="flex justify-between items-center mobile-stack mobile-gap-2">
+                <div class="flex items-center space-x-4 mobile-space-x-1">
+                    <div class="relative">
+                        <i class="fas fa-cube text-3xl md:text-3xl text-2xl"></i>
+                        <div class="absolute -top-1 -right-1 w-3 h-3 bg-green-400 rounded-full animate-pulse-slow"></div>
+                    </div>
+                    <div>
+                        <h1 class="text-3xl md:text-3xl text-xl font-bold header-title">StockMaster Pro</h1>
+                        <p class="text-purple-200 text-sm md:text-sm text-xs header-subtitle">Real-Time Multi-Device Sync</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4 mobile-space-x-1 mobile-full mobile-justify-end">
+                    <div id="syncStatusIndicator" class="flex items-center space-x-2 bg-white bg-opacity-20 px-3 py-2 rounded-xl mobile-px-2 mobile-py-2">
+                        <div class="w-2 h-2 bg-red-500 rounded-full" id="syncDot"></div>
+                        <span class="text-xs font-medium mobile-hidden md:inline" id="syncText">Offline</span>
+                        <span class="text-xs font-medium md:hidden" id="syncTextMobile">•</span>
+                    </div>
+
+                    <button onclick="openDatabaseSetup()" class="bg-white bg-opacity-20 hover:bg-opacity-30 p-3 rounded-xl transition-all duration-300 transform hover:scale-105 mobile-p-2" title="Database Sync">
+                        <i class="fas fa-database text-white text-xl md:text-xl text-lg"></i>
+                    </button>
+                    <button onclick="openSettings()" class="bg-white bg-opacity-20 hover:bg-opacity-30 p-3 rounded-xl transition-all duration-300 transform hover:scale-105 mobile-p-2" title="Settings">
+                        <i class="fas fa-cog text-white text-xl md:text-xl text-lg"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="bg-white shadow-sm border-b sticky top-0 z-40">
+        <div class="container mx-auto px-4 nav-mobile">
+            <div class="flex space-x-0 overflow-x-auto">
+                <button onclick="switchTab('dashboard')" class="tab-btn py-4 px-6 border-b-3 border-purple-500 text-purple-600 font-medium whitespace-nowrap flex items-center space-x-2 tab-mobile">
+                    <i class="fas fa-tachometer-alt"></i><span class="mobile-hidden md:inline">Dashboard</span><span class="md:hidden">Home</span>
+                </button>
+                <button onclick="switchTab('inventory')" class="tab-btn py-4 px-6 border-b-3 border-transparent text-gray-500 hover:text-gray-700 whitespace-nowrap flex items-center space-x-2 tab-mobile">
+                    <i class="fas fa-boxes"></i><span class="mobile-hidden md:inline">Inventory</span><span class="md:hidden">Items</span>
+                </button>
+                <button onclick="switchTab('transactions')" class="tab-btn py-4 px-6 border-b-3 border-transparent text-gray-500 hover:text-gray-700 whitespace-nowrap flex items-center space-x-2 tab-mobile">
+                    <i class="fas fa-exchange-alt"></i><span class="mobile-hidden md:inline">Transactions</span><span class="md:hidden">Trans</span>
+                </button>
+                <button onclick="switchTab('lowstock')" class="tab-btn py-4 px-6 border-b-3 border-transparent text-gray-500 hover:text-gray-700 whitespace-nowrap flex items-center space-x-2 tab-mobile">
+                    <i class="fas fa-exclamation-triangle"></i><span class="mobile-hidden md:inline">Low Stock</span><span class="md:hidden">Alert</span>
+                    <span id="lowStockBadge" class="bg-red-500 text-white text-xs px-2 py-1 rounded-full ml-1">0</span>
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="container mx-auto px-4 py-6">
+        <!-- Dashboard Tab -->
+        <div id="dashboard" class="tab-content active">
+            <!-- Quick Stats -->
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-6 mb-8 stats-mobile">
+                <div class="bg-white p-6 rounded-2xl shadow-lg card-hover transition-all duration-300 mobile-p-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm font-medium mobile-text-sm">Total Items</p>
+                            <p id="totalItems" class="text-3xl font-bold text-gray-800 mt-1 md:text-3xl text-xl">0</p>
+                        </div>
+                        <div class="bg-gradient-to-r from-blue-400 to-blue-600 p-4 rounded-xl mobile-p-2">
+                            <i class="fas fa-boxes text-white text-2xl md:text-2xl text-lg"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-lg card-hover transition-all duration-300 mobile-p-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm font-medium mobile-text-sm">Total Value</p>
+                            <p id="totalValue" class="text-3xl font-bold text-gray-800 mt-1 md:text-3xl text-xl">₹0</p>
+                        </div>
+                        <div class="bg-gradient-to-r from-green-400 to-green-600 p-4 rounded-xl mobile-p-2">
+                            <i class="fas fa-rupee-sign text-white text-2xl md:text-2xl text-lg"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-lg card-hover transition-all duration-300 mobile-p-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm font-medium mobile-text-sm">Connected Devices</p>
+                            <p id="connectedDevicesCount" class="text-3xl font-bold text-blue-600 mt-1 md:text-3xl text-xl">0</p>
+                        </div>
+                        <div class="bg-gradient-to-r from-purple-400 to-purple-600 p-4 rounded-xl mobile-p-2">
+                            <i class="fas fa-wifi text-white text-2xl md:text-2xl text-lg"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-lg card-hover transition-all duration-300 mobile-p-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-gray-500 text-sm font-medium mobile-text-sm">Sync Status</p>
+                            <p id="syncStatusText" class="text-3xl font-bold text-red-600 mt-1 md:text-3xl text-xl">Offline</p>
+                        </div>
+                        <div class="bg-gradient-to-r from-red-400 to-red-600 p-4 rounded-xl mobile-p-2" id="syncStatusIcon">
+                            <i class="fas fa-times text-white text-2xl md:text-2xl text-lg"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Activity -->
+            <div class="bg-white p-6 rounded-2xl shadow-lg">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-xl font-bold text-gray-800">Recent Activity</h3>
+                    <button onclick="clearAllActivity()" class="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 transition-colors flex items-center space-x-2">
+                        <i class="fas fa-trash"></i>
+                        <span>Clear All</span>
+                    </button>
+                </div>
+                <div id="recentActivity" class="space-y-4 max-h-80 overflow-y-auto">
+                    <div class="text-center py-8 text-gray-500">
+                        <i class="fas fa-clock text-3xl mb-2"></i>
+                        <p>No recent activity</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Inventory Tab -->
+        <div id="inventory" class="tab-content">
+            <!-- Add Item Form -->
+            <div class="bg-gradient-to-br from-white to-purple-50 rounded-3xl shadow-xl mb-8 border border-purple-100 card-mobile">
+                <div class="bg-gradient-to-r from-purple-600 to-purple-700 p-6 mobile-p-4">
+                    <div class="flex items-center space-x-3 mobile-space-x-1">
+                        <div class="bg-white bg-opacity-20 p-3 rounded-xl mobile-p-2">
+                            <i class="fas fa-plus-circle text-white text-2xl md:text-2xl text-lg"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-bold text-white md:text-xl text-lg">Add New Item</h3>
+                            <p class="text-purple-100 text-sm mobile-text-sm">Build your inventory</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="p-8 form-mobile">
+                    <form id="addItemForm" class="space-y-6 mobile-gap-2">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 form-grid-mobile">
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-3 mobile-text-sm">
+                                    <i class="fas fa-tag text-purple-500 mr-2"></i>Item Name *
+                                </label>
+                                <input type="text" id="itemName" required class="w-full px-5 py-4 border-2 border-gray-200 rounded-2xl focus:outline-none focus:ring-3 focus:ring-purple-300 focus:border-purple-500 transition-all duration-300 text-lg font-medium input-mobile">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-3 mobile-text-sm">
+                                    <i class="fas fa-folder text-purple-500 mr-2"></i>Category *
+                                </label>
+                                <div class="relative">
+                                    <input type="text" id="itemCategoryInput" placeholder="Search or select category..." class="w-full px-5 py-4 border-2 border-gray-200 rounded-2xl focus:outline-none focus:ring-3 focus:ring-purple-300 focus:border-purple-500 transition-all duration-300 text-lg font-medium input-mobile" autocomplete="off">
+                                    <input type="hidden" id="itemCategory" required>
+                                    <div id="categoryDropdown" class="absolute z-50 w-full bg-white border-2 border-gray-200 rounded-2xl mt-1 max-h-60 overflow-y-auto hidden shadow-lg">
+                                        <!-- Categories will be populated dynamically -->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 form-grid-mobile">
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-3 mobile-text-sm">
+                                    <i class="fas fa-boxes text-purple-500 mr-2"></i>Initial Stock *
+                                </label>
+                                <input type="number" id="itemStock" required min="0" class="w-full px-5 py-4 border-2 border-gray-200 rounded-2xl focus:outline-none focus:ring-3 focus:ring-purple-300 focus:border-purple-500 transition-all duration-300 text-lg font-medium input-mobile">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-3 mobile-text-sm">
+                                    <i class="fas fa-rupee-sign text-purple-500 mr-2"></i>Unit Price (₹) *
+                                </label>
+                                <input type="number" id="itemPrice" required min="0" step="0.01" class="w-full px-5 py-4 border-2 border-gray-200 rounded-2xl focus:outline-none focus:ring-3 focus:ring-purple-300 focus:border-purple-500 transition-all duration-300 text-lg font-medium input-mobile">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-3 mobile-text-sm">
+                                    <i class="fas fa-exclamation-triangle text-purple-500 mr-2"></i>Minimum Stock *
+                                </label>
+                                <input type="number" id="itemMinStock" required min="0" class="w-full px-5 py-4 border-2 border-gray-200 rounded-2xl focus:outline-none focus:ring-3 focus:ring-purple-300 focus:border-purple-500 transition-all duration-300 text-lg font-medium input-mobile">
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap gap-4 pt-6 border-t border-gray-200 button-group-mobile">
+                            <button type="submit" class="bg-gradient-to-r from-purple-600 to-purple-700 text-white px-10 py-4 rounded-2xl hover:from-purple-700 hover:to-purple-800 transition-all duration-300 transform hover:scale-105 flex items-center space-x-3 shadow-lg font-semibold text-lg button-mobile">
+                                <i class="fas fa-plus text-xl md:text-xl text-lg"></i>
+                                <span>Add Item</span>
+                            </button>
+                            <button type="button" onclick="clearForm()" class="bg-gradient-to-r from-gray-400 to-gray-500 text-white px-10 py-4 rounded-2xl hover:from-gray-500 hover:to-gray-600 transition-all duration-300 transform hover:scale-105 flex items-center space-x-3 shadow-lg font-semibold text-lg button-mobile">
+                                <i class="fas fa-eraser text-xl md:text-xl text-lg"></i>
+                                <span>Clear Form</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Items List -->
+            <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+                <div class="p-6 border-b border-gray-100">
+                    <div class="flex justify-between items-center mb-4">
+                        <div>
+                            <h2 class="text-xl font-bold text-gray-800">Inventory Items</h2>
+                            <p class="text-gray-600 mt-1">Manage your inventory</p>
+                        </div>
+                    </div>
+                    <div class="relative">
+                        <input type="text" id="itemSearchBox" placeholder="Search items..." class="w-full px-4 py-3 pl-10 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-3 focus:ring-purple-300 focus:border-purple-500 transition-all duration-300 text-base">
+                        <div class="absolute left-3 top-1/2 transform -translate-y-1/2">
+                            <i class="fas fa-search text-gray-400"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-full table-mobile">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase mobile-px-2 mobile-py-2 mobile-text-sm">Item Details</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase mobile-px-2 mobile-py-2 mobile-hidden md:table-cell">Category</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase mobile-px-2 mobile-py-2 mobile-text-sm">Stock</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase mobile-px-2 mobile-py-2 mobile-hidden md:table-cell">Price</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase mobile-px-2 mobile-py-2 mobile-text-sm">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="itemsTableBody">
+                            <tr>
+                                <td colspan="5" class="px-6 py-12 text-center text-gray-500 mobile-px-2 mobile-py-4">
+                                    <i class="fas fa-box-open text-4xl mb-4 text-gray-300 md:text-4xl text-2xl"></i>
+                                    <p class="text-lg font-medium md:text-lg text-base">No items found</p>
+                                    <p class="text-sm mobile-text-sm">Add your first item to get started!</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Transactions Tab -->
+        <div id="transactions" class="tab-content">
+            <!-- Transaction Form -->
+            <div class="bg-gradient-to-br from-white to-green-50 rounded-3xl shadow-xl mb-8 border border-green-100">
+                <div class="bg-gradient-to-r from-green-600 to-green-700 p-6">
+                    <div class="flex items-center space-x-3">
+                        <div class="bg-white bg-opacity-20 p-3 rounded-xl">
+                            <i class="fas fa-exchange-alt text-white text-2xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-bold text-white">Record Transaction</h3>
+                            <p class="text-green-100 text-sm">Add or remove stock</p>
+                        </div>
+                    </div>
+                </div>
+                <div class="p-8">
+                    <form id="transactionForm" class="space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-3">
+                                    <i class="fas fa-box text-green-500 mr-2"></i>Select Item *
+                                </label>
+                                <div class="relative">
+                                    <input type="text" id="transactionItemInput" placeholder="Search or select item..." class="w-full px-5 py-4 border-2 border-gray-200 rounded-2xl focus:outline-none focus:ring-3 focus:ring-green-300 focus:border-green-500 transition-all duration-300 text-lg font-medium" autocomplete="off">
+                                    <input type="hidden" id="transactionItem" required>
+                                    <div id="transactionItemDropdown" class="absolute z-50 w-full bg-white border-2 border-gray-200 rounded-2xl mt-1 max-h-60 overflow-y-auto hidden shadow-lg">
+                                        <div class="text-center py-4 text-gray-500">No items available</div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-3">
+                                    <i class="fas fa-arrows-alt-v text-green-500 mr-2"></i>Transaction Type *
+                                </label>
+                                <select id="transactionType" required class="w-full px-5 py-4 border-2 border-gray-200 rounded-2xl focus:outline-none focus:ring-3 focus:ring-green-300 focus:border-green-500 transition-all duration-300 text-lg font-medium">
+                                    <option value="">Select type...</option>
+                                    <option value="in">📦 Stock In (Add)</option>
+                                    <option value="out">📤 Stock Out (Remove)</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-3">
+                                    <i class="fas fa-hashtag text-green-500 mr-2"></i>Quantity *
+                                </label>
+                                <input type="number" id="transactionQuantity" required min="1" class="w-full px-5 py-4 border-2 border-gray-200 rounded-2xl focus:outline-none focus:ring-3 focus:ring-green-300 focus:border-green-500 transition-all duration-300 text-lg font-medium">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-3">
+                                    <i class="fas fa-sticky-note text-green-500 mr-2"></i>Notes (Optional)
+                                </label>
+                                <input type="text" id="transactionNotes" placeholder="Transaction notes..." class="w-full px-5 py-4 border-2 border-gray-200 rounded-2xl focus:outline-none focus:ring-3 focus:ring-green-300 focus:border-green-500 transition-all duration-300 text-lg font-medium">
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap gap-4 pt-6 border-t border-gray-200">
+                            <button type="submit" class="bg-gradient-to-r from-green-600 to-green-700 text-white px-10 py-4 rounded-2xl hover:from-green-700 hover:to-green-800 transition-all duration-300 transform hover:scale-105 flex items-center space-x-3 shadow-lg font-semibold text-lg">
+                                <i class="fas fa-plus text-xl"></i>
+                                <span>Record Transaction</span>
+                            </button>
+                            <button type="button" onclick="clearTransactionForm()" class="bg-gradient-to-r from-gray-400 to-gray-500 text-white px-10 py-4 rounded-2xl hover:from-gray-500 hover:to-gray-600 transition-all duration-300 transform hover:scale-105 flex items-center space-x-3 shadow-lg font-semibold text-lg">
+                                <i class="fas fa-eraser text-xl"></i>
+                                <span>Clear Form</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Transactions History -->
+            <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+                <div class="p-6 border-b border-gray-100">
+                    <div class="flex justify-between items-center mb-4">
+                        <div>
+                            <h2 class="text-xl font-bold text-gray-800">Transaction History</h2>
+                            <p class="text-gray-600 mt-1">Track all stock movements</p>
+                        </div>
+
+                    </div>
+                    <div class="relative">
+                        <input type="text" id="transactionSearchBox" placeholder="Search transactions..." class="w-full px-4 py-3 pl-10 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-3 focus:ring-green-300 focus:border-green-500 transition-all duration-300 text-base">
+                        <div class="absolute left-3 top-1/2 transform -translate-y-1/2">
+                            <i class="fas fa-search text-gray-400"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-full">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase">Date & Time</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase">Item</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase">Type</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase">Quantity</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase">Notes</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-gray-600 uppercase">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactionsTableBody">
+                            <tr>
+                                <td colspan="6" class="px-6 py-12 text-center text-gray-500">
+                                    <i class="fas fa-exchange-alt text-4xl mb-4 text-gray-300"></i>
+                                    <p class="text-lg font-medium">No transactions found</p>
+                                    <p class="text-sm">Record your first transaction to get started!</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Low Stock Tab -->
+        <div id="lowstock" class="tab-content">
+            <!-- Low Stock Alert -->
+            <div class="bg-gradient-to-br from-red-50 to-orange-50 border-l-4 border-red-400 p-6 rounded-r-2xl mb-8">
+                <div class="flex items-center">
+                    <div class="flex-shrink-0">
+                        <i class="fas fa-exclamation-triangle text-red-400 text-2xl"></i>
+                    </div>
+                    <div class="ml-3">
+                        <h3 class="text-lg font-medium text-red-800">Low Stock Alert</h3>
+                        <p class="text-red-700 text-sm mt-1">Items below minimum stock level require immediate attention</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Low Stock Items -->
+            <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+                <div class="p-6 border-b border-gray-100">
+                    <div class="flex justify-between items-center mb-4">
+                        <div>
+                            <h2 class="text-xl font-bold text-gray-800">Low Stock Items</h2>
+                            <p class="text-gray-600 mt-1">Items that need restocking</p>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-sm text-gray-600">Total alerts:</span>
+                            <span id="lowStockCount" class="bg-red-500 text-white px-3 py-1 rounded-full text-sm font-bold">0</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-full">
+                        <thead class="bg-red-50">
+                            <tr>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-red-600 uppercase">Item Details</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-red-600 uppercase">Category</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-red-600 uppercase">Current Stock</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-red-600 uppercase">Min Required</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-red-600 uppercase">Shortage</th>
+                                <th class="px-6 py-4 text-left text-xs font-bold text-red-600 uppercase">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="lowStockTableBody">
+                            <tr>
+                                <td colspan="6" class="px-6 py-12 text-center text-gray-500">
+                                    <i class="fas fa-check-circle text-4xl mb-4 text-green-300"></i>
+                                    <p class="text-lg font-medium text-green-600">All items are well stocked!</p>
+                                    <p class="text-sm">No items below minimum stock level</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Real-Time Sync Tab -->
+        <div id="sync" class="tab-content">
+            <!-- Sync Status Overview -->
+            <div class="bg-gradient-to-br from-white to-blue-50 rounded-3xl shadow-xl mb-8 border border-blue-100">
+                <div class="bg-gradient-to-r from-blue-600 to-blue-700 p-6">
+                    <div class="flex items-center space-x-3">
+                        <div class="bg-white bg-opacity-20 p-3 rounded-xl">
+                            <i class="fas fa-sync-alt text-white text-2xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-bold text-white">Real-Time Sync Status</h3>
+                            <p class="text-blue-100 text-sm">Multi-device synchronization overview</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="p-8 space-y-8">
+                    <!-- Connection Status -->
+                    <div class="bg-gray-50 rounded-xl p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h4 class="text-lg font-semibold text-gray-800 flex items-center">
+                                <i class="fas fa-wifi text-blue-500 mr-2"></i>
+                                Connection Status
+                            </h4>
+                            <div id="connectionStatus" class="flex items-center space-x-2">
+                                <div class="w-3 h-3 bg-red-500 rounded-full animate-pulse"></div>
+                                <span class="text-sm font-medium text-red-600">Disconnected</span>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-center">
+                            <div class="bg-white p-4 rounded-lg">
+                                <div class="text-2xl font-bold text-gray-800" id="connectedDevices">0</div>
+                                <div class="text-sm text-gray-600">Connected Devices</div>
+                            </div>
+                            <div class="bg-white p-4 rounded-lg">
+                                <div class="text-2xl font-bold text-blue-600" id="syncMode">Manual</div>
+                                <div class="text-sm text-gray-600">Sync Mode</div>
+                            </div>
+                            <div class="bg-white p-4 rounded-lg">
+                                <div class="text-2xl font-bold text-green-600" id="lastSync">Never</div>
+                                <div class="text-sm text-gray-600">Last Sync</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Connected Devices -->
+                    <div>
+                        <h4 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                            <i class="fas fa-devices text-blue-500 mr-2"></i>
+                            Connected Devices
+                        </h4>
+                        
+                        <div id="devicesList" class="space-y-2">
+                            <div class="text-center py-8 text-gray-500">
+                                <i class="fas fa-mobile-alt text-3xl mb-2"></i>
+                                <p>No devices connected</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Quick Actions -->
+                    <div class="flex flex-wrap gap-4 pt-6 border-t border-gray-200">
+                        <button onclick="manualSync()" class="bg-gradient-to-r from-green-500 to-green-600 text-white px-6 py-3 rounded-xl hover:from-green-600 hover:to-green-700 transition-all duration-300 flex items-center space-x-2">
+                            <i class="fas fa-sync"></i>
+                            <span>Manual Sync</span>
+                        </button>
+                        
+                        <button onclick="openSettings()" class="bg-gradient-to-r from-blue-500 to-blue-600 text-white px-6 py-3 rounded-xl hover:from-blue-600 hover:to-blue-700 transition-all duration-300 flex items-center space-x-2">
+                            <i class="fas fa-cog"></i>
+                            <span>Sync Settings</span>
+                        </button>
+                        
+                        <button onclick="openDatabaseSetup()" class="bg-gradient-to-r from-purple-500 to-purple-600 text-white px-6 py-3 rounded-xl hover:from-purple-600 hover:to-purple-700 transition-all duration-300 flex items-center space-x-2">
+                            <i class="fas fa-code"></i>
+                            <span>Setup Guide</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sync Activity Log -->
+            <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+                <div class="p-6 border-b border-gray-100">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h2 class="text-xl font-bold text-gray-800">Sync Activity Log</h2>
+                            <p class="text-gray-600 mt-1">Real-time synchronization events</p>
+                        </div>
+                        <button onclick="clearSyncLog()" class="bg-red-500 text-white px-4 py-2 rounded-lg hover:bg-red-600 transition-colors flex items-center space-x-2">
+                            <i class="fas fa-trash"></i>
+                            <span>Clear Log</span>
+                        </button>
+                    </div>
+                </div>
+                <div id="syncActivityLog" class="p-6 max-h-80 overflow-y-auto">
+                    <div class="text-center py-8 text-gray-500">
+                        <i class="fas fa-history text-3xl mb-2"></i>
+                        <p>No sync activity yet</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4 mobile-p-2">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto modal-mobile">
+            <div class="bg-gradient-to-r from-purple-600 to-purple-700 p-6 rounded-t-3xl mobile-p-4">
+                <div class="flex justify-between items-center">
+                    <div class="flex items-center space-x-3 mobile-space-x-1">
+                        <div class="bg-white bg-opacity-20 p-3 rounded-xl mobile-p-2">
+                            <i class="fas fa-cog text-white text-2xl md:text-2xl text-lg"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-bold text-white md:text-xl text-lg">Settings</h3>
+                            <p class="text-purple-100 text-sm mobile-text-sm">Manage your app settings</p>
+                        </div>
+                    </div>
+                    <button onclick="closeSettings()" class="text-white hover:text-purple-200 transition-colors p-2 mobile-p-1">
+                        <i class="fas fa-times text-2xl md:text-2xl text-lg"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="p-8 space-y-8 modal-content-mobile">
+                <!-- Real-Time Sync Settings -->
+                <div class="border-b border-gray-200 pb-6">
+                    <h4 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                        <i class="fas fa-sync-alt text-purple-500 mr-2"></i>
+                        Real-Time Sync Settings
+                    </h4>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-2">
+                                Google Apps Script Web App URL *
+                            </label>
+                            <input type="url" id="databaseUrl" placeholder="https://script.google.com/macros/s/YOUR_SCRIPT_ID/exec" class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-3 focus:ring-purple-300 focus:border-purple-500 transition-all duration-300">
+                        </div>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 form-grid-mobile">
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-2 mobile-text-sm">
+                                    Device Name
+                                </label>
+                                <input type="text" id="deviceName" placeholder="My Device" class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-3 focus:ring-purple-300 focus:border-purple-500 transition-all duration-300 input-mobile">
+                            </div>
+                            
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-2 mobile-text-sm">
+                                    Sync Interval (seconds)
+                                </label>
+                                <div class="relative">
+                                    <input type="text" id="syncIntervalInput" placeholder="Select sync interval..." class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:ring-3 focus:ring-purple-300 focus:border-purple-500 transition-all duration-300 input-mobile" autocomplete="off">
+                                    <input type="hidden" id="syncInterval" value="2">
+                                    <div id="syncIntervalDropdown" class="absolute z-50 w-full bg-white border-2 border-gray-200 rounded-xl mt-1 max-h-60 overflow-y-auto hidden shadow-lg">
+                                        <div class="sync-interval-option px-4 py-3 hover:bg-purple-50 cursor-pointer border-b border-gray-100 mobile-px-2 mobile-py-2" data-value="1">1 second (Ultra Fast)</div>
+                                        <div class="sync-interval-option px-4 py-3 hover:bg-purple-50 cursor-pointer border-b border-gray-100 bg-purple-50 mobile-px-2 mobile-py-2" data-value="2">2 seconds (Instant)</div>
+                                        <div class="sync-interval-option px-4 py-3 hover:bg-purple-50 cursor-pointer border-b border-gray-100 mobile-px-2 mobile-py-2" data-value="3">3 seconds (Very Fast)</div>
+                                        <div class="sync-interval-option px-4 py-3 hover:bg-purple-50 cursor-pointer border-b border-gray-100 mobile-px-2 mobile-py-2" data-value="5">5 seconds (Fast)</div>
+                                        <div class="sync-interval-option px-4 py-3 hover:bg-purple-50 cursor-pointer mobile-px-2 mobile-py-2" data-value="10">10 seconds (Normal)</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="flex flex-wrap gap-4 button-group-mobile">
+                            <button onclick="testConnection()" class="bg-gradient-to-r from-blue-500 to-blue-600 text-white px-6 py-3 rounded-xl hover:from-blue-600 hover:to-blue-700 transition-all duration-300 flex items-center space-x-2 button-mobile">
+                                <i class="fas fa-plug"></i>
+                                <span>Test Connection</span>
+                            </button>
+                            
+                            <button onclick="updateDbConfig()" class="bg-gradient-to-r from-green-500 to-green-600 text-white px-6 py-3 rounded-xl hover:from-green-600 hover:to-green-700 transition-all duration-300 flex items-center space-x-2 button-mobile">
+                                <i class="fas fa-save"></i>
+                                <span>Save & Connect</span>
+                            </button>
+                            
+                            <button onclick="toggleAutoSync()" id="autoSyncBtn" class="bg-gradient-to-r from-purple-500 to-purple-600 text-white px-6 py-3 rounded-xl hover:from-purple-600 hover:to-purple-700 transition-all duration-300 flex items-center space-x-2 button-mobile">
+                                <i class="fas fa-play"></i>
+                                <span>Start Instant Sync</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Data Management -->
+                <div class="border-b border-gray-200 pb-6">
+                    <h4 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                        <i class="fas fa-file-export text-purple-500 mr-2"></i>
+                        Data Management
+                    </h4>
+                    
+                    <div class="space-y-4">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <button onclick="exportData()" class="bg-gradient-to-r from-green-500 to-green-600 text-white px-4 py-3 rounded-xl hover:from-green-600 hover:to-green-700 transition-all duration-300 flex items-center justify-center space-x-2">
+                                <i class="fas fa-download"></i>
+                                <span>Export Data</span>
+                            </button>
+                            
+                            <button onclick="importData()" class="bg-gradient-to-r from-blue-500 to-blue-600 text-white px-4 py-3 rounded-xl hover:from-blue-600 hover:to-blue-700 transition-all duration-300 flex items-center justify-center space-x-2">
+                                <i class="fas fa-upload"></i>
+                                <span>Import Data</span>
+                            </button>
+                        </div>
+                        
+                        <button onclick="clearAllData()" class="w-full bg-gradient-to-r from-red-500 to-red-600 text-white px-4 py-3 rounded-xl hover:from-red-600 hover:to-red-700 transition-all duration-300 flex items-center justify-center space-x-2">
+                            <i class="fas fa-trash-alt"></i>
+                            <span>Clear All Data</span>
+                        </button>
+                    </div>
+                </div>
+                
+                <!-- App Information -->
+                <div>
+                    <h4 class="text-lg font-semibold text-gray-800 mb-4 flex items-center">
+                        <i class="fas fa-info-circle text-purple-500 mr-2"></i>
+                        App Information
+                    </h4>
+                    
+                    <div class="bg-gray-50 rounded-xl p-4 space-y-2">
+                        <div class="flex justify-between">
+                            <span class="text-sm text-gray-600">Version:</span>
+                            <span class="text-sm font-medium">3.0.0 - Real-Time Sync</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-sm text-gray-600">Database:</span>
+                            <span class="text-sm font-medium text-green-600">LocalStorage + Cloud Sync</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-sm text-gray-600">Total Items:</span>
+                            <span class="text-sm font-medium" id="settingsItemCount">0</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Action Buttons -->
+                <div class="flex flex-wrap gap-4 pt-6 border-t border-gray-200">
+                    <button onclick="closeSettings()" class="bg-gradient-to-r from-purple-600 to-purple-700 text-white px-8 py-3 rounded-xl hover:from-purple-700 hover:to-purple-800 transition-all duration-300 transform hover:scale-105 flex items-center space-x-2 shadow-lg font-semibold">
+                        <i class="fas fa-check"></i>
+                        <span>Close Settings</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Database Setup Modal -->
+    <div id="databaseModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl max-w-6xl w-full max-h-[90vh] overflow-y-auto">
+            <div class="bg-gradient-to-r from-blue-600 to-blue-700 p-6 rounded-t-3xl">
+                <div class="flex justify-between items-center">
+                    <div class="flex items-center space-x-3">
+                        <div class="bg-white bg-opacity-20 p-3 rounded-xl">
+                            <i class="fas fa-database text-white text-2xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-bold text-white">Database Setup Guide</h3>
+                            <p class="text-blue-100 text-sm">Step-by-step setup instructions with code</p>
+                        </div>
+                    </div>
+                    <button onclick="closeDatabaseSetup()" class="text-white hover:text-blue-200 transition-colors p-2">
+                        <i class="fas fa-times text-2xl"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="p-8 space-y-8">
+                <!-- Setup Steps -->
+                <div class="space-y-4">
+                    <div class="bg-blue-50 border-l-4 border-blue-400 p-4 rounded-r-lg">
+                        <div class="flex">
+                            <div class="flex-shrink-0">
+                                <i class="fas fa-info-circle text-blue-400"></i>
+                            </div>
+                            <div class="ml-3">
+                                <p class="text-sm text-blue-700">
+                                    Follow these steps to set up real-time database sync with Google Apps Script
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-3">
+                        <div class="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
+                            <div class="flex-shrink-0 w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-sm font-bold">1</div>
+                            <div>
+                                <p class="font-medium text-gray-800">Create Google Apps Script Project</p>
+                                <p class="text-sm text-gray-600">Go to <a href="https://script.google.com" target="_blank" class="text-blue-600 hover:underline">script.google.com</a> and create a new project</p>
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
+                            <div class="flex-shrink-0 w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-sm font-bold">2</div>
+                            <div>
+                                <p class="font-medium text-gray-800">Copy the Code Below</p>
+                                <p class="text-sm text-gray-600">Replace the default code with the script below</p>
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
+                            <div class="flex-shrink-0 w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-sm font-bold">3</div>
+                            <div>
+                                <p class="font-medium text-gray-800">Deploy as Web App</p>
+                                <p class="text-sm text-gray-600">Click Deploy → New Deployment → Web App → Execute as "Me" → Access "Anyone"</p>
+                            </div>
+                        </div>
+                        
+                        <div class="flex items-start space-x-3 p-3 bg-gray-50 rounded-lg">
+                            <div class="flex-shrink-0 w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-sm font-bold">4</div>
+                            <div>
+                                <p class="font-medium text-gray-800">Copy Web App URL</p>
+                                <p class="text-sm text-gray-600">Copy the deployment URL and paste it in Settings → Sync Settings</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Google Apps Script Code -->
+                <div class="bg-white rounded-2xl shadow-lg overflow-hidden border">
+                    <div class="p-6 border-b border-gray-100">
+                        <div class="flex justify-between items-center">
+                            <h4 class="text-lg font-semibold text-gray-800 flex items-center">
+                                <i class="fas fa-code text-blue-500 mr-2"></i>
+                                Google Apps Script Code (Code.gs)
+                            </h4>
+                            <button onclick="copyScriptCode()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center space-x-2">
+                                <i class="fas fa-copy"></i>
+                                <span>Copy Code</span>
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-gray-900 text-green-400 p-4 overflow-x-auto text-sm font-mono max-h-96">
+                        <pre id="scriptCode">// StockMaster Pro - Real-Time Database Script with Permanent Delete System
+// IMPORTANT: Deploy as Web App with Execute as "Me" and Access "Anyone"
+
+function doGet(e) { 
+  return handleRequest(e); 
+}
+
+function doPost(e) { 
+  return handleRequest(e); 
+}
+
+function handleRequest(e) {
+  try {
+    // Get action from GET parameters (works better with CORS)
+    const action = e.parameter.action || 'default';
+    
+    let result;
+    switch (action) {
+      case 'test': 
+        result = handleTest(e);
+        break;
+      case 'sync': 
+        result = handleSync(e);
+        break;
+      case 'upload':
+        result = handleUpload(e);
+        break;
+      case 'uploadItems':
+        result = handleUploadItems(e);
+        break;
+      case 'uploadTransactions':
+        result = handleUploadTransactions(e);
+        break;
+      case 'uploadTombstones':
+        result = handleUploadTombstones(e);
+        break;
+      case 'downloadAll':
+        result = handleDownloadAll(e);
+        break;
+      case 'register': 
+        result = handleDeviceRegister(e);
+        break;
+      case 'heartbeat': 
+        result = handleHeartbeat(e);
+        break;
+      case 'getDevices': 
+        result = handleGetDevices(e);
+        break;
+      default: 
+        result = createResponse(true, 'StockMaster Pro Server Ready - Action: ' + action);
+    }
+    
+    return result;
+    
+  } catch (error) {
+    console.error('Error in handleRequest:', error);
+    return createResponse(false, 'Server Error: ' + error.toString());
+  }
+}
+
+function handleTest(e) {
+  const deviceId = e.parameter.deviceId || 'unknown';
+  const deviceName = e.parameter.deviceName || 'Unknown Device';
+  
+  console.log('Test request from:', deviceName, '(' + deviceId + ')');
+  
+  return createResponse(true, {
+    message: 'Connection test successful! Server is working properly.',
+    serverTime: new Date().toISOString(),
+    deviceId: deviceId,
+    deviceName: deviceName
+  });
+}
+
+function handleSync(e) {
+  try {
+    // For GET requests, just return current data
+    const spreadsheet = getOrCreateSpreadsheet();
+    const itemsSheet = getOrCreateSheet(spreadsheet, 'Items');
+    const serverItems = getSheetData(itemsSheet);
+    
+    return createResponse(true, { 
+      items: serverItems,
+      syncTime: new Date().toISOString(),
+      itemCount: serverItems.length
+    });
+  } catch (error) {
+    console.error('Sync error:', error);
+    return createResponse(false, 'Sync failed: ' + error.toString());
+  }
+}
+
+function handleUpload(e) {
+  try {
+    const itemsData = e.parameter.itemsData;
+    if (!itemsData) {
+      return createResponse(false, 'No data provided');
+    }
+    
+    const items = JSON.parse(decodeURIComponent(itemsData));
+    const spreadsheet = getOrCreateSpreadsheet();
+    const itemsSheet = getOrCreateSheet(spreadsheet, 'Items');
+    
+    // Get existing data and merge
+    const existingItems = getSheetData(itemsSheet);
+    const mergedItems = mergeArrays(existingItems, items, 'id', 'updatedAt');
+    
+    // Save merged data
+    saveSheetData(itemsSheet, mergedItems);
+    
+    return createResponse(true, {
+      message: 'Data uploaded successfully',
+      itemCount: mergedItems.length,
+      uploadTime: new Date().toISOString()
+    });
+  } catch (error) {
+    console.error('Upload error:', error);
+    return createResponse(false, 'Upload failed: ' + error.toString());
+  }
+}
+
+function handleUploadItems(e) {
+  try {
+    const itemsData = e.parameter.itemsData;
+    const chunkIndex = parseInt(e.parameter.chunkIndex) || 0;
+    const totalChunks = parseInt(e.parameter.totalChunks) || 1;
+    
+    if (!itemsData) {
+      return createResponse(false, 'No items data provided');
+    }
+    
+    const items = JSON.parse(itemsData);
+    const spreadsheet = getOrCreateSpreadsheet();
+    const itemsSheet = getOrCreateSheet(spreadsheet, 'Items');
+    
+    // Get existing data and merge
+    const existingItems = getSheetData(itemsSheet);
+    const mergedItems = mergeArrays(existingItems, items, 'id', 'updatedAt');
+    
+    // Save merged data
+    saveSheetData(itemsSheet, mergedItems);
+    
+    return createResponse(true, {
+      message: `Items chunk ${chunkIndex + 1}/${totalChunks} uploaded successfully`,
+      itemCount: mergedItems.length,
+      chunkIndex: chunkIndex,
+      uploadTime: new Date().toISOString()
+    });
+  } catch (error) {
+    console.error('Upload items error:', error);
+    return createResponse(false, 'Upload items failed: ' + error.toString());
+  }
+}
+
+function handleUploadTransactions(e) {
+  try {
+    const transactionsData = e.parameter.transactionsData;
+    const chunkIndex = parseInt(e.parameter.chunkIndex) || 0;
+    const totalChunks = parseInt(e.parameter.totalChunks) || 1;
+    
+    if (!transactionsData) {
+      return createResponse(false, 'No transactions data provided');
+    }
+    
+    const transactions = JSON.parse(transactionsData);
+    const spreadsheet = getOrCreateSpreadsheet();
+    const transactionsSheet = getOrCreateSheet(spreadsheet, 'Transactions');
+    
+    // Get existing data and merge
+    const existingTransactions = getSheetData(transactionsSheet);
+    const mergedTransactions = mergeArrays(existingTransactions, transactions, 'id', 'timestamp');
+    
+    // Save merged data
+    saveSheetData(transactionsSheet, mergedTransactions);
+    
+    return createResponse(true, {
+      message: `Transactions chunk ${chunkIndex + 1}/${totalChunks} uploaded successfully`,
+      transactionCount: mergedTransactions.length,
+      chunkIndex: chunkIndex,
+      uploadTime: new Date().toISOString()
+    });
+  } catch (error) {
+    console.error('Upload transactions error:', error);
+    return createResponse(false, 'Upload transactions failed: ' + error.toString());
+  }
+}
+
+function handleUploadTombstones(e) {
+  try {
+    const tombstonesData = e.parameter.tombstonesData;
+    const chunkIndex = parseInt(e.parameter.chunkIndex) || 0;
+    const totalChunks = parseInt(e.parameter.totalChunks) || 1;
+    
+    if (!tombstonesData) {
+      return createResponse(false, 'No tombstones data provided');
+    }
+    
+    const tombstones = JSON.parse(tombstonesData);
+    const spreadsheet = getOrCreateSpreadsheet();
+    const tombstonesSheet = getOrCreateSheet(spreadsheet, 'Tombstones');
+    
+    // Get existing tombstones and merge (no duplicates)
+    const existingTombstones = getSheetData(tombstonesSheet);
+    const mergedTombstones = mergeArrays(existingTombstones, tombstones, 'id', 'deletedAt');
+    
+    // Save merged tombstones
+    saveSheetData(tombstonesSheet, mergedTombstones);
+    
+    return createResponse(true, {
+      message: `Tombstones chunk ${chunkIndex + 1}/${totalChunks} uploaded successfully`,
+      tombstoneCount: mergedTombstones.length,
+      chunkIndex: chunkIndex,
+      uploadTime: new Date().toISOString()
+    });
+  } catch (error) {
+    console.error('Upload tombstones error:', error);
+    return createResponse(false, 'Upload tombstones failed: ' + error.toString());
+  }
+}
+
+function handleDownloadAll(e) {
+  try {
+    const spreadsheet = getOrCreateSpreadsheet();
+    const itemsSheet = getOrCreateSheet(spreadsheet, 'Items');
+    const transactionsSheet = getOrCreateSheet(spreadsheet, 'Transactions');
+    const tombstonesSheet = getOrCreateSheet(spreadsheet, 'Tombstones');
+    
+    const items = getSheetData(itemsSheet);
+    const transactions = getSheetData(transactionsSheet);
+    const tombstones = getSheetData(tombstonesSheet);
+    
+    // Apply tombstone filtering on server side for efficiency
+    const tombstoneIds = new Set(tombstones.map(t => t.id));
+    const validItems = items.filter(item => !tombstoneIds.has(item.id));
+    const validTransactions = transactions.filter(trans => !tombstoneIds.has(trans.id));
+    
+    return createResponse(true, {
+      items: validItems,
+      transactions: validTransactions,
+      tombstones: tombstones,
+      syncTime: new Date().toISOString(),
+      itemCount: validItems.length,
+      transactionCount: validTransactions.length,
+      tombstoneCount: tombstones.length
+    });
+  } catch (error) {
+    console.error('Download all error:', error);
+    return createResponse(false, 'Download failed: ' + error.toString());
+  }
+}
+
+function handleDeviceRegister(e) {
+  try {
+    // Get data from GET parameters
+    const deviceId = e.parameter.deviceId;
+    const deviceName = e.parameter.deviceName;
+    
+    if (!deviceId || !deviceName) {
+      return createResponse(false, 'Missing device information');
+    }
+    
+    const spreadsheet = getOrCreateSpreadsheet();
+    const devicesSheet = getOrCreateSheet(spreadsheet, 'Devices');
+    
+    const deviceInfo = {
+      deviceId: deviceId,
+      deviceName: deviceName,
+      lastSeen: new Date().toISOString(),
+      status: 'online'
+    };
+    
+    const devices = getSheetData(devicesSheet);
+    const existingIndex = devices.findIndex(d => d.deviceId === deviceId);
+    
+    if (existingIndex >= 0) {
+      devices[existingIndex] = deviceInfo;
+    } else {
+      devices.push(deviceInfo);
+    }
+    
+    saveSheetData(devicesSheet, devices);
+    return createResponse(true, 'Device registered successfully');
+    
+  } catch (error) {
+    console.error('Device registration error:', error);
+    return createResponse(false, 'Registration failed: ' + error.toString());
+  }
+}
+
+function handleHeartbeat(e) {
+  try {
+    // Get data from GET parameters
+    const deviceId = e.parameter.deviceId;
+    
+    if (!deviceId) {
+      return createResponse(false, 'Missing device ID');
+    }
+    
+    const spreadsheet = getOrCreateSpreadsheet();
+    const devicesSheet = getOrCreateSheet(spreadsheet, 'Devices');
+    
+    const devices = getSheetData(devicesSheet);
+    const deviceIndex = devices.findIndex(d => d.deviceId === deviceId);
+    
+    if (deviceIndex >= 0) {
+      devices[deviceIndex].lastSeen = new Date().toISOString();
+      devices[deviceIndex].status = 'online';
+      saveSheetData(devicesSheet, devices);
+    }
+    
+    return createResponse(true, 'Heartbeat received');
+    
+  } catch (error) {
+    console.error('Heartbeat error:', error);
+    return createResponse(false, 'Heartbeat failed: ' + error.toString());
+  }
+}
+
+function handleGetDevices(e) {
+  try {
+    const spreadsheet = getOrCreateSpreadsheet();
+    const devicesSheet = getOrCreateSheet(spreadsheet, 'Devices');
+    const devices = getSheetData(devicesSheet);
+    
+    return createResponse(true, { devices: devices });
+    
+  } catch (error) {
+    console.error('Get devices error:', error);
+    return createResponse(false, 'Failed to get devices: ' + error.toString());
+  }
+}
+
+function syncDataWithConflictResolution(spreadsheet, clientData) {
+  const itemsSheet = getOrCreateSheet(spreadsheet, 'Items');
+  const serverItems = getSheetData(itemsSheet);
+  
+  const mergedItems = mergeArrays(serverItems, clientData.items || [], 'id', 'updatedAt');
+  saveSheetData(itemsSheet, mergedItems);
+  
+  return { 
+    items: mergedItems,
+    syncTime: new Date().toISOString(),
+    itemCount: mergedItems.length
+  };
+}
+
+function mergeArrays(serverArray, clientArray, idField, timestampField) {
+  const merged = [...serverArray];
+  
+  clientArray.forEach(clientItem => {
+    const existingIndex = merged.findIndex(item => item[idField] === clientItem[idField]);
+    
+    if (existingIndex >= 0) {
+      // Compare timestamps to determine which version is newer
+      const serverTimestamp = new Date(merged[existingIndex][timestampField] || 0);
+      const clientTimestamp = new Date(clientItem[timestampField] || 0);
+      
+      if (clientTimestamp >= serverTimestamp) {
+        merged[existingIndex] = clientItem;
+      }
+    } else {
+      merged.push(clientItem);
+    }
+  });
+  
+  return merged;
+}
+
+function getOrCreateSpreadsheet() {
+  const fileName = 'StockMaster Pro Database';
+  const files = DriveApp.getFilesByName(fileName);
+  
+  if (files.hasNext()) {
+    return SpreadsheetApp.openById(files.next().getId());
+  } else {
+    const spreadsheet = SpreadsheetApp.create(fileName);
+    console.log('Created new spreadsheet:', spreadsheet.getId());
+    return spreadsheet;
+  }
+}
+
+function getOrCreateSheet(spreadsheet, sheetName) {
+  let sheet = spreadsheet.getSheetByName(sheetName);
+  if (!sheet) {
+    sheet = spreadsheet.insertSheet(sheetName);
+    console.log('Created new sheet:', sheetName);
+  }
+  return sheet;
+}
+
+function getSheetData(sheet) {
+  try {
+    const range = sheet.getDataRange();
+    if (range.getNumRows() <= 1) return [];
+    
+    const values = range.getValues();
+    const headers = values[0];
+    const data = [];
+    
+    for (let i = 1; i < values.length; i++) {
+      const row = {};
+      headers.forEach((header, index) => {
+        row[header] = values[i][index];
+      });
+      data.push(row);
+    }
+    
+    return data;
+  } catch (error) {
+    console.error('Error reading sheet data:', error);
+    return [];
+  }
+}
+
+function saveSheetData(sheet, data) {
+  try {
+    sheet.clear();
+    
+    if (data.length === 0) return;
+    
+    const headers = Object.keys(data[0]);
+    const values = [headers];
+    
+    data.forEach(item => {
+      const row = headers.map(header => item[header] || '');
+      values.push(row);
+    });
+    
+    sheet.getRange(1, 1, values.length, headers.length).setValues(values);
+    console.log('Saved', data.length, 'rows to sheet:', sheet.getName());
+    
+  } catch (error) {
+    console.error('Error saving sheet data:', error);
+    throw error;
+  }
+}
+
+function createResponse(success, data) {
+  const response = {
+    success: success,
+    data: data,
+    timestamp: new Date().toISOString()
+  };
+  
+  return ContentService
+    .createTextOutput(JSON.stringify(response))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+                    </div>
+                </div>
+                
+                <div class="flex gap-4">
+                    <button onclick="closeDatabaseSetup()" class="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-8 py-3 rounded-xl hover:from-blue-700 hover:to-blue-800 transition-all duration-300 flex items-center space-x-2">
+                        <i class="fas fa-check"></i>
+                        <span>Got It!</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden file input for import -->
+    <input type="file" id="importFileInput" accept=".json" style="display: none;" onchange="handleFileImport(event)">
+
+    <script>
+        // Global variables
+        let items = [];
+        let transactions = [];
+        let currentTab = 'dashboard';
+        let filteredItems = [];
+        let filteredTransactions = [];
+        let recentActivity = [];
+        let syncActivityLog = [];
+        let tombstones = []; // Permanent delete tracking
+        let customCategories = []; // Custom user-added categories
+        
+        // Database sync variables
+        let dbConfig = {
+            url: '',
+            deviceId: '',
+            deviceName: '',
+            syncInterval: 5,
+            autoSync: false
+        };
+        let syncTimer = null;
+        let heartbeatTimer = null;
+        let connectedDevices = [];
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('🚀 StockMaster Pro Starting...');
+            
+            try {
+                initializeApp();
+                console.log('✅ App initialized successfully!');
+                showNotification('🚀 StockMaster Pro Ready!', 'success');
+                
+            } catch (error) {
+                console.error('❌ Error during initialization:', error);
+                showNotification('App loading error. Please refresh page.', 'error');
+            }
+        });
+
+        // Initialize app
+        function initializeApp() {
+            loadData();
+            loadDbConfig();
+            setupEventListeners();
+            updateAllDisplays();
+            
+            // Generate device ID if not exists
+            if (!dbConfig.deviceId) {
+                dbConfig.deviceId = 'device_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+                dbConfig.deviceName = 'Device ' + new Date().toLocaleDateString();
+                saveDbConfig();
+            }
+            
+            // Auto-connect if URL is configured
+            if (dbConfig.url) {
+                setTimeout(() => startInstantAutoSync(), 2000);
+            }
+            
+            console.log('✅ System ready');
+        }
+
+        // Load data from storage
+        function loadData() {
+            try {
+                items = JSON.parse(localStorage.getItem('stockmaster_items') || '[]');
+                transactions = JSON.parse(localStorage.getItem('stockmaster_transactions') || '[]');
+                recentActivity = JSON.parse(localStorage.getItem('stockmaster_activity') || '[]');
+                syncActivityLog = JSON.parse(localStorage.getItem('stockmaster_sync_log') || '[]');
+                tombstones = JSON.parse(localStorage.getItem('stockmaster_tombstones') || '[]');
+                customCategories = JSON.parse(localStorage.getItem('stockmaster_custom_categories') || '[]');
+                filteredItems = items.slice();
+                filteredTransactions = transactions.slice();
+                console.log('✅ Data loaded from localStorage');
+            } catch (error) {
+                console.error('Error loading data:', error);
+                items = [];
+                transactions = [];
+                recentActivity = [];
+                syncActivityLog = [];
+                tombstones = [];
+                customCategories = [];
+                filteredItems = [];
+                filteredTransactions = [];
+            }
+        }
+
+        // Save data to storage
+        function saveData() {
+            try {
+                localStorage.setItem('stockmaster_items', JSON.stringify(items));
+                localStorage.setItem('stockmaster_transactions', JSON.stringify(transactions));
+                localStorage.setItem('stockmaster_activity', JSON.stringify(recentActivity));
+                localStorage.setItem('stockmaster_sync_log', JSON.stringify(syncActivityLog));
+                localStorage.setItem('stockmaster_custom_categories', JSON.stringify(customCategories));
+                console.log('💾 Data saved to localStorage');
+                
+                // Trigger instant auto-sync if URL is configured
+                if (dbConfig.url) {
+                    // Debounce sync to avoid too many requests
+                    clearTimeout(window.syncTimeout);
+                    window.syncTimeout = setTimeout(() => {
+                        instantAutoSync();
+                    }, 500); // Wait 0.5 seconds before syncing
+                }
+            } catch (error) {
+                console.error('Error saving data:', error);
+                showNotification('Error saving data', 'error');
+            }
+        }
+
+        // Load database configuration
+        function loadDbConfig() {
+            try {
+                const saved = localStorage.getItem('stockmaster_db_config');
+                if (saved) {
+                    dbConfig = Object.assign(dbConfig, JSON.parse(saved));
+                }
+            } catch (error) {
+                console.error('Error loading DB config:', error);
+            }
+        }
+
+        // Save database configuration
+        function saveDbConfig() {
+            try {
+                localStorage.setItem('stockmaster_db_config', JSON.stringify(dbConfig));
+            } catch (error) {
+                console.error('Error saving DB config:', error);
+            }
+        }
+
+        // Save tombstones to storage
+        function saveTombstones() {
+            try {
+                localStorage.setItem('stockmaster_tombstones', JSON.stringify(tombstones));
+                console.log('💀 Tombstones saved to localStorage');
+            } catch (error) {
+                console.error('Error saving tombstones:', error);
+            }
+        }
+
+        // Update database configuration from form
+
+
+        // Setup event listeners
+        function setupEventListeners() {
+            // Add item form
+            document.getElementById('addItemForm').addEventListener('submit', handleAddItem);
+            
+            // Transaction form
+            document.getElementById('transactionForm').addEventListener('submit', handleTransaction);
+            
+            // Search functionality
+            document.getElementById('itemSearchBox').addEventListener('input', handleItemSearch);
+            document.getElementById('transactionSearchBox').addEventListener('input', handleTransactionSearch);
+            
+            // Setup searchable dropdowns
+            setupSearchableDropdowns();
+            
+            console.log('✅ Event listeners setup complete');
+        }
+
+        // Setup searchable dropdowns with keyboard navigation
+        function setupSearchableDropdowns() {
+            // Category dropdown
+            setupCategoryDropdown();
+            
+            // Transaction item dropdown
+            setupTransactionItemDropdown();
+            
+            // Sync interval dropdown
+            setupSyncIntervalDropdown();
+            
+            // Close dropdowns when clicking outside
+            document.addEventListener('click', function(e) {
+                if (!e.target.closest('.relative')) {
+                    document.querySelectorAll('[id$="Dropdown"]').forEach(dropdown => {
+                        dropdown.classList.add('hidden');
+                    });
+                }
+            });
+        }
+
+        // Setup category dropdown
+        function setupCategoryDropdown() {
+            const input = document.getElementById('itemCategoryInput');
+            const hiddenInput = document.getElementById('itemCategory');
+            const dropdown = document.getElementById('categoryDropdown');
+            let selectedIndex = -1;
+
+            // Load custom categories on setup
+            updateCategoryDropdown();
+
+            input.addEventListener('focus', () => {
+                updateCategoryDropdown();
+                dropdown.classList.remove('hidden');
+                filterCategoryOptions('');
+            });
+
+            input.addEventListener('input', (e) => {
+                const query = e.target.value.toLowerCase();
+                filterCategoryOptions(query);
+                selectedIndex = -1;
+                dropdown.classList.remove('hidden');
+            });
+
+            input.addEventListener('keydown', (e) => {
+                const visibleOptions = dropdown.querySelectorAll('.category-option:not(.hidden)');
+                
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    selectedIndex = Math.min(selectedIndex + 1, visibleOptions.length - 1);
+                    updateCategorySelection(visibleOptions);
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    selectedIndex = Math.max(selectedIndex - 1, -1);
+                    updateCategorySelection(visibleOptions);
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (selectedIndex >= 0 && visibleOptions[selectedIndex]) {
+                        selectCategoryOption(visibleOptions[selectedIndex]);
+                    }
+                } else if (e.key === 'Escape') {
+                    dropdown.classList.add('hidden');
+                    selectedIndex = -1;
+                }
+            });
+
+            function filterCategoryOptions(query) {
+                const options = dropdown.querySelectorAll('.category-option');
+                options.forEach(option => {
+                    const text = option.textContent.toLowerCase();
+                    if (text.includes(query)) {
+                        option.classList.remove('hidden');
+                    } else {
+                        option.classList.add('hidden');
+                    }
+                });
+            }
+
+            function updateCategorySelection(visibleOptions) {
+                visibleOptions.forEach((option, index) => {
+                    if (index === selectedIndex) {
+                        option.classList.add('bg-purple-100');
+                        option.scrollIntoView({ block: 'nearest' });
+                    } else {
+                        option.classList.remove('bg-purple-100');
+                    }
+                });
+            }
+
+            function selectCategoryOption(option) {
+                const value = option.dataset.value;
+                const spanElement = option.querySelector('span');
+                const text = spanElement ? spanElement.textContent : option.textContent;
+                input.value = text;
+                hiddenInput.value = value;
+                dropdown.classList.add('hidden');
+                selectedIndex = -1;
+                
+                // Clear selection highlighting
+                const options = dropdown.querySelectorAll('.category-option');
+                options.forEach(opt => opt.classList.remove('bg-purple-100'));
+            }
+        }
+
+        // Update category dropdown with custom categories
+        function updateCategoryDropdown() {
+            const dropdown = document.getElementById('categoryDropdown');
+            
+            // Get deleted default categories
+            const deletedDefaults = JSON.parse(localStorage.getItem('stockmaster_deleted_defaults') || '[]');
+            
+            let categoryHTML = ``;
+
+            // Add custom categories only
+            customCategories.forEach(category => {
+                categoryHTML += `
+                    <div class="category-option px-5 py-3 hover:bg-purple-50 cursor-pointer border-b border-gray-100 flex items-center justify-between group" data-value="${category.name}" onclick="selectCategoryFromDropdown(this)">
+                        <span>${category.icon} ${category.name}</span>
+                        <button onclick="deleteCategory('${category.name}', event)" class="opacity-0 group-hover:opacity-100 text-red-500 hover:text-red-700 transition-opacity ml-2" title="Delete Category">
+                            <i class="fas fa-trash text-sm"></i>
+                        </button>
+                    </div>
+                `;
+            });
+
+            // If no categories exist, show empty state
+            if (customCategories.length === 0) {
+                categoryHTML = `
+                    <div class="text-center py-4 text-gray-500">
+                        <i class="fas fa-folder-plus text-2xl mb-2"></i>
+                        <p class="text-sm">No categories yet</p>
+                        <p class="text-xs">Type a category name to create one</p>
+                    </div>
+                `;
+            }
+
+            dropdown.innerHTML = categoryHTML;
+        }
+
+        // Select category from dropdown
+        function selectCategoryFromDropdown(element) {
+            const input = document.getElementById('itemCategoryInput');
+            const hiddenInput = document.getElementById('itemCategory');
+            const dropdown = document.getElementById('categoryDropdown');
+            
+            const value = element.dataset.value;
+            const spanElement = element.querySelector('span');
+            const text = spanElement ? spanElement.textContent : element.textContent;
+            
+            input.value = text.replace(' (Custom)', ''); // Remove custom label from display
+            hiddenInput.value = value;
+            dropdown.classList.add('hidden');
+            
+            // Clear selection highlighting
+            const options = dropdown.querySelectorAll('.category-option');
+            options.forEach(opt => opt.classList.remove('bg-purple-100'));
+        }
+
+        // Add new category
+        function addNewCategory() {
+            const categoryName = prompt('Enter new category name:');
+            if (!categoryName || !categoryName.trim()) {
+                return;
+            }
+
+            const trimmedName = categoryName.trim();
+            
+            // Check if category already exists (case-insensitive)
+            const existsInCustom = customCategories.some(cat => cat.name.toLowerCase() === trimmedName.toLowerCase());
+            
+            if (existsInCustom) {
+                showNotification('❌ Category already exists!', 'error');
+                return;
+            }
+
+            // Ask for emoji (optional)
+            const emoji = prompt('Enter an emoji for this category (optional):', '📦');
+            const finalEmoji = emoji && emoji.trim() ? emoji.trim() : '📦';
+
+            // Add to custom categories
+            const newCategory = {
+                name: trimmedName,
+                icon: finalEmoji,
+                createdAt: new Date().toISOString()
+            };
+
+            customCategories.push(newCategory);
+            saveData();
+            updateCategoryDropdown();
+            
+            // Auto-select the new category
+            const input = document.getElementById('itemCategoryInput');
+            const hiddenInput = document.getElementById('itemCategory');
+            input.value = `${finalEmoji} ${trimmedName}`;
+            hiddenInput.value = trimmedName;
+            
+            document.getElementById('categoryDropdown').classList.add('hidden');
+            
+            addActivity(`Added new category: ${trimmedName}`, 'add');
+            showNotification(`✅ Category "${trimmedName}" added successfully!`, 'success');
+        }
+
+        // Auto-add new category function
+        function autoAddNewCategory(categoryName) {
+            const trimmedName = categoryName.trim();
+            
+            // Check if category already exists (case-insensitive)
+            const existsInCustom = customCategories.some(cat => cat.name.toLowerCase() === trimmedName.toLowerCase());
+            
+            if (existsInCustom) {
+                return; // Category already exists, no need to add
+            }
+
+            // Auto-add with default emoji
+            const newCategory = {
+                name: trimmedName,
+                icon: '📦', // Default emoji
+                createdAt: new Date().toISOString()
+            };
+
+            customCategories.push(newCategory);
+            saveData();
+            updateCategoryDropdown();
+            
+            addActivity(`Auto-added new category: ${trimmedName}`, 'add');
+            showNotification(`✅ New category "${trimmedName}" created automatically!`, 'success');
+        }
+
+        // Delete category
+        function deleteCategory(categoryName, event) {
+            event.stopPropagation(); // Prevent dropdown selection
+            
+            // Check if any items use this category
+            const itemsUsingCategory = items.filter(item => item.category === categoryName);
+            
+            if (itemsUsingCategory.length > 0) {
+                const itemNames = itemsUsingCategory.map(item => item.name).join(', ');
+                showNotification(`❌ Cannot delete category "${categoryName}". It's used by ${itemsUsingCategory.length} item(s): ${itemNames}`, 'error');
+                return;
+            }
+            
+            if (!confirm(`Are you sure you want to delete the category "${categoryName}"?`)) {
+                return;
+            }
+
+            // Remove from custom categories (both default and custom can be deleted)
+            const customIndex = customCategories.findIndex(cat => cat.name === categoryName);
+            if (customIndex >= 0) {
+                customCategories.splice(customIndex, 1);
+                saveData();
+                updateCategoryDropdown();
+                addActivity(`Deleted category: ${categoryName}`, 'delete');
+                showNotification(`✅ Category "${categoryName}" deleted successfully!`, 'success');
+            } else {
+                // For default categories, add them to a "deleted defaults" list to hide them
+                let deletedDefaults = JSON.parse(localStorage.getItem('stockmaster_deleted_defaults') || '[]');
+                if (!deletedDefaults.includes(categoryName)) {
+                    deletedDefaults.push(categoryName);
+                    localStorage.setItem('stockmaster_deleted_defaults', JSON.stringify(deletedDefaults));
+                    updateCategoryDropdown();
+                    addActivity(`Deleted default category: ${categoryName}`, 'delete');
+                    showNotification(`✅ Category "${categoryName}" deleted successfully!`, 'success');
+                }
+            }
+        }
+
+        // Setup transaction item dropdown
+        function setupTransactionItemDropdown() {
+            const input = document.getElementById('transactionItemInput');
+            const hiddenInput = document.getElementById('transactionItem');
+            const dropdown = document.getElementById('transactionItemDropdown');
+            let selectedIndex = -1;
+
+            input.addEventListener('focus', () => {
+                updateTransactionItemOptions();
+                dropdown.classList.remove('hidden');
+            });
+
+            input.addEventListener('input', (e) => {
+                const query = e.target.value.toLowerCase();
+                filterTransactionItemOptions(query);
+                selectedIndex = -1;
+                dropdown.classList.remove('hidden');
+            });
+
+            input.addEventListener('keydown', (e) => {
+                const visibleOptions = dropdown.querySelectorAll('.transaction-item-option:not(.hidden)');
+                
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    selectedIndex = Math.min(selectedIndex + 1, visibleOptions.length - 1);
+                    updateTransactionItemSelection(visibleOptions);
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    selectedIndex = Math.max(selectedIndex - 1, -1);
+                    updateTransactionItemSelection(visibleOptions);
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (selectedIndex >= 0 && visibleOptions[selectedIndex]) {
+                        selectTransactionItemOption(visibleOptions[selectedIndex]);
+                    }
+                } else if (e.key === 'Escape') {
+                    dropdown.classList.add('hidden');
+                    selectedIndex = -1;
+                }
+            });
+
+            function updateTransactionItemOptions() {
+                if (items.length === 0) {
+                    dropdown.innerHTML = '<div class="text-center py-4 text-gray-500">No items available</div>';
+                    return;
+                }
+
+                dropdown.innerHTML = items.map(item => 
+                    `<div class="transaction-item-option px-5 py-3 hover:bg-green-50 cursor-pointer border-b border-gray-100" data-value="${item.id}" data-name="${item.name}">
+                        <div class="font-medium">${item.name}</div>
+                        <div class="text-sm text-gray-500">Stock: ${item.stock} | Category: ${item.category}</div>
+                    </div>`
+                ).join('');
+
+                // Add click listeners to new options
+                dropdown.querySelectorAll('.transaction-item-option').forEach(option => {
+                    option.addEventListener('click', () => {
+                        selectTransactionItemOption(option);
+                    });
+                });
+            }
+
+            function filterTransactionItemOptions(query) {
+                const options = dropdown.querySelectorAll('.transaction-item-option');
+                options.forEach(option => {
+                    const name = option.dataset.name.toLowerCase();
+                    if (name.includes(query)) {
+                        option.classList.remove('hidden');
+                    } else {
+                        option.classList.add('hidden');
+                    }
+                });
+            }
+
+            function updateTransactionItemSelection(visibleOptions) {
+                visibleOptions.forEach((option, index) => {
+                    if (index === selectedIndex) {
+                        option.classList.add('bg-green-100');
+                        option.scrollIntoView({ block: 'nearest' });
+                    } else {
+                        option.classList.remove('bg-green-100');
+                    }
+                });
+            }
+
+            function selectTransactionItemOption(option) {
+                const value = option.dataset.value;
+                const name = option.dataset.name;
+                input.value = name;
+                hiddenInput.value = value;
+                dropdown.classList.add('hidden');
+                selectedIndex = -1;
+                
+                // Clear selection highlighting
+                dropdown.querySelectorAll('.transaction-item-option').forEach(opt => 
+                    opt.classList.remove('bg-green-100')
+                );
+            }
+        }
+
+        // Setup sync interval dropdown
+        function setupSyncIntervalDropdown() {
+            const input = document.getElementById('syncIntervalInput');
+            const hiddenInput = document.getElementById('syncInterval');
+            const dropdown = document.getElementById('syncIntervalDropdown');
+            const options = dropdown.querySelectorAll('.sync-interval-option');
+            let selectedIndex = -1;
+
+            // Set initial value
+            input.value = '2 seconds (Instant)';
+
+            input.addEventListener('focus', () => {
+                dropdown.classList.remove('hidden');
+                filterSyncIntervalOptions('');
+            });
+
+            input.addEventListener('input', (e) => {
+                const query = e.target.value.toLowerCase();
+                filterSyncIntervalOptions(query);
+                selectedIndex = -1;
+                dropdown.classList.remove('hidden');
+            });
+
+            input.addEventListener('keydown', (e) => {
+                const visibleOptions = dropdown.querySelectorAll('.sync-interval-option:not(.hidden)');
+                
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    selectedIndex = Math.min(selectedIndex + 1, visibleOptions.length - 1);
+                    updateSyncIntervalSelection(visibleOptions);
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    selectedIndex = Math.max(selectedIndex - 1, -1);
+                    updateSyncIntervalSelection(visibleOptions);
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (selectedIndex >= 0 && visibleOptions[selectedIndex]) {
+                        selectSyncIntervalOption(visibleOptions[selectedIndex]);
+                    }
+                } else if (e.key === 'Escape') {
+                    dropdown.classList.add('hidden');
+                    selectedIndex = -1;
+                }
+            });
+
+            options.forEach(option => {
+                option.addEventListener('click', () => {
+                    selectSyncIntervalOption(option);
+                });
+            });
+
+            function filterSyncIntervalOptions(query) {
+                options.forEach(option => {
+                    const text = option.textContent.toLowerCase();
+                    if (text.includes(query)) {
+                        option.classList.remove('hidden');
+                    } else {
+                        option.classList.add('hidden');
+                    }
+                });
+            }
+
+            function updateSyncIntervalSelection(visibleOptions) {
+                visibleOptions.forEach((option, index) => {
+                    if (index === selectedIndex) {
+                        option.classList.add('bg-purple-100');
+                        option.scrollIntoView({ block: 'nearest' });
+                    } else {
+                        option.classList.remove('bg-purple-100');
+                    }
+                });
+            }
+
+            function selectSyncIntervalOption(option) {
+                const value = option.dataset.value;
+                const text = option.textContent;
+                input.value = text;
+                hiddenInput.value = value;
+                dropdown.classList.add('hidden');
+                selectedIndex = -1;
+                
+                // Update visual selection
+                options.forEach(opt => {
+                    opt.classList.remove('bg-purple-50', 'bg-purple-100');
+                    if (opt === option) {
+                        opt.classList.add('bg-purple-50');
+                    }
+                });
+            }
+        }
+
+        // Handle add item with instant sync
+        function handleAddItem(e) {
+            e.preventDefault();
+            
+            const name = document.getElementById('itemName').value.trim();
+            let category = document.getElementById('itemCategory').value;
+            const stock = parseInt(document.getElementById('itemStock').value);
+            const price = parseFloat(document.getElementById('itemPrice').value);
+            const minStock = parseInt(document.getElementById('itemMinStock').value);
+            
+            // If category is empty, try to get it from the input field (user typed a new category)
+            if (!category) {
+                const categoryInput = document.getElementById('itemCategoryInput').value.trim();
+                if (categoryInput) {
+                    // Auto-add the new category
+                    autoAddNewCategory(categoryInput);
+                    category = categoryInput;
+                    document.getElementById('itemCategory').value = category;
+                }
+            }
+            
+            if (!name || !category || isNaN(stock) || isNaN(price) || isNaN(minStock)) {
+                showNotification('Please fill all required fields correctly', 'error');
+                return;
+            }
+            
+            // Check for duplicate item names (case-insensitive)
+            // In edit mode, exclude the current item being edited
+            const existingItem = items.find(item => 
+                item.name.toLowerCase().trim() === name.toLowerCase().trim() && 
+                item.id !== editingItemId
+            );
+            
+            if (existingItem) {
+                showNotification(`❌ Item "${name}" already exists! Please use a different name or update the existing item.`, 'error');
+                
+                // Highlight the existing item name field
+                const nameField = document.getElementById('itemName');
+                nameField.style.borderColor = '#ef4444';
+                nameField.style.backgroundColor = '#fef2f2';
+                
+                // Reset field styling after 3 seconds
+                setTimeout(() => {
+                    nameField.style.borderColor = '';
+                    nameField.style.backgroundColor = '';
+                }, 3000);
+                
+                return;
+            }
+            
+            let isNewItem = false;
+            
+            if (editingItemId) {
+                // Update existing item
+                const itemToUpdate = items.find(item => item.id === editingItemId);
+                if (itemToUpdate) {
+                    itemToUpdate.name = name;
+                    itemToUpdate.category = category;
+                    itemToUpdate.stock = stock;
+                    itemToUpdate.price = price;
+                    itemToUpdate.minStock = minStock;
+                    itemToUpdate.updatedAt = new Date().toISOString();
+                    
+                    addActivity('Updated item: ' + name, 'edit');
+                    showNotification('✅ Item updated successfully!', 'success');
+                    
+                    // Reset edit mode
+                    cancelEdit();
+                }
+            } else {
+                // Add new item
+                const newItem = {
+                    id: 'item_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                    name: name,
+                    category: category,
+                    stock: stock,
+                    price: price,
+                    minStock: minStock,
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                };
+                
+                items.push(newItem);
+                addActivity('Added new item: ' + name, 'add');
+                showNotification('✅ Item added successfully!', 'success');
+                isNewItem = true;
+            }
+            
+            // Update filtered items for both add and edit modes
+            const searchQuery = document.getElementById('itemSearchBox').value.toLowerCase().trim();
+            if (editingItemId) {
+                // For edit mode, update filtered items
+                const filteredIndex = filteredItems.findIndex(item => item.id === editingItemId);
+                if (filteredIndex >= 0) {
+                    const updatedItem = items.find(item => item.id === editingItemId);
+                    if (!searchQuery || 
+                        updatedItem.name.toLowerCase().includes(searchQuery) || 
+                        updatedItem.category.toLowerCase().includes(searchQuery)) {
+                        filteredItems[filteredIndex] = updatedItem;
+                    } else {
+                        filteredItems.splice(filteredIndex, 1);
+                    }
+                }
+            } else {
+                // For add mode, add to filtered items if it matches search
+                const newItem = items[items.length - 1]; // Get the newly added item
+                if (!searchQuery || 
+                    newItem.name.toLowerCase().includes(searchQuery) || 
+                    newItem.category.toLowerCase().includes(searchQuery)) {
+                    filteredItems.push(newItem);
+                }
+            }
+            
+            saveData();
+            if (!editingItemId) {
+                clearForm();
+            }
+            updateAllDisplays();
+            
+            if (currentTab === 'inventory') {
+                updateItemsTable();
+            }
+            
+            // Instant sync to all devices
+            if (dbConfig.url && dbConfig.autoSync) {
+                if (isNewItem) {
+                    showNotification('🔄 Syncing new item to all devices...', 'info');
+                } else {
+                    showNotification('🔄 Syncing updates to all devices...', 'info');
+                }
+                setTimeout(() => {
+                    instantAutoSync();
+                }, 100);
+            }
+        }
+
+        // Handle transaction with instant sync
+        function handleTransaction(e) {
+            e.preventDefault();
+            
+            const itemId = document.getElementById('transactionItem').value;
+            const type = document.getElementById('transactionType').value;
+            const quantity = parseInt(document.getElementById('transactionQuantity').value);
+            const notes = document.getElementById('transactionNotes').value.trim();
+            
+            if (!itemId || !type || isNaN(quantity) || quantity <= 0) {
+                showNotification('Please fill all required fields correctly', 'error');
+                return;
+            }
+            
+            const item = items.find(item => item.id === itemId);
+            if (!item) {
+                showNotification('Selected item not found', 'error');
+                return;
+            }
+            
+            // Check if stock out is possible
+            if (type === 'out' && item.stock < quantity) {
+                showNotification('Insufficient stock! Available: ' + item.stock, 'error');
+                return;
+            }
+            
+            // Create transaction record
+            const transaction = {
+                id: 'trans_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                itemId: itemId,
+                itemName: item.name,
+                type: type,
+                quantity: quantity,
+                notes: notes,
+                timestamp: new Date().toISOString()
+            };
+            
+            // Update item stock
+            if (type === 'in') {
+                item.stock += quantity;
+                addActivity(`Stock In: ${item.name} (+${quantity})`, 'add');
+            } else {
+                item.stock -= quantity;
+                addActivity(`Stock Out: ${item.name} (-${quantity})`, 'delete');
+            }
+            
+            item.updatedAt = new Date().toISOString();
+            
+            // Add transaction to history
+            transactions.unshift(transaction);
+            filteredTransactions.unshift(transaction);
+            
+            saveData();
+            clearTransactionForm();
+            updateAllDisplays();
+            
+            showNotification(`✅ Transaction recorded successfully!`, 'success');
+            
+            // Instant sync to all devices
+            if (dbConfig.url && dbConfig.autoSync) {
+                showNotification('🔄 Syncing transaction to all devices...', 'info');
+                setTimeout(() => {
+                    instantAutoSync();
+                }, 100);
+            }
+        }
+
+        // Handle item search
+        function handleItemSearch(e) {
+            const query = e.target.value.toLowerCase().trim();
+            
+            if (!query) {
+                filteredItems = items.slice();
+            } else {
+                filteredItems = items.filter(item => 
+                    item.name.toLowerCase().includes(query) ||
+                    item.category.toLowerCase().includes(query)
+                );
+            }
+            
+            updateItemsTable();
+        }
+
+        // Handle transaction search
+        function handleTransactionSearch(e) {
+            const query = e.target.value.toLowerCase().trim();
+            
+            if (!query) {
+                filteredTransactions = transactions.slice();
+            } else {
+                filteredTransactions = transactions.filter(transaction => 
+                    transaction.itemName.toLowerCase().includes(query) ||
+                    transaction.type.toLowerCase().includes(query) ||
+                    transaction.notes.toLowerCase().includes(query)
+                );
+            }
+            
+            updateTransactionsTable();
+        }
+
+        // Switch tabs
+        function switchTab(tabName) {
+            // Update tab buttons
+            const tabButtons = document.querySelectorAll('.tab-btn');
+            tabButtons.forEach(btn => {
+                btn.classList.remove('border-purple-500', 'text-purple-600');
+                btn.classList.add('border-transparent', 'text-gray-500');
+            });
+            
+            // Activate current tab button
+            const activeBtn = document.querySelector(`[onclick="switchTab('${tabName}')"]`);
+            if (activeBtn) {
+                activeBtn.classList.remove('border-transparent', 'text-gray-500');
+                activeBtn.classList.add('border-purple-500', 'text-purple-600');
+            }
+            
+            // Hide all tab contents
+            const tabContents = document.querySelectorAll('.tab-content');
+            tabContents.forEach(content => content.classList.remove('active'));
+            
+            // Show current tab content
+            const activeContent = document.getElementById(tabName);
+            if (activeContent) {
+                activeContent.classList.add('active');
+            }
+            
+            currentTab = tabName;
+            
+            // Update displays based on current tab
+            if (tabName === 'inventory') {
+                updateItemsTable();
+            } else if (tabName === 'dashboard') {
+                updateDashboardStats();
+                updateRecentActivity();
+            } else if (tabName === 'transactions') {
+                updateTransactionItemsDropdown();
+                updateTransactionsTable();
+            } else if (tabName === 'lowstock') {
+                updateLowStockTable();
+            } else if (tabName === 'sync') {
+                updateSyncTab();
+            }
+        }
+
+        // Update all displays
+        function updateAllDisplays() {
+            updateDashboardStats();
+            updateItemsTable();
+            updateTransactionsTable();
+            updateLowStockTable();
+            updateRecentActivity();
+            updateSyncStatus();
+            updateLowStockBadge();
+        }
+
+        // Update dashboard stats
+        function updateDashboardStats() {
+            const totalItems = items.length;
+            const totalValue = items.reduce((sum, item) => sum + (item.stock * item.price), 0);
+            
+            document.getElementById('totalItems').textContent = totalItems;
+            document.getElementById('totalValue').textContent = '₹' + totalValue.toLocaleString();
+            document.getElementById('connectedDevicesCount').textContent = connectedDevices.length;
+            
+            // Update settings modal
+            const settingsItemCount = document.getElementById('settingsItemCount');
+            if (settingsItemCount) {
+                settingsItemCount.textContent = totalItems;
+            }
+        }
+
+        // Update items table
+        function updateItemsTable() {
+            const tbody = document.getElementById('itemsTableBody');
+            
+            if (filteredItems.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="px-6 py-12 text-center text-gray-500 mobile-px-2 mobile-py-4">
+                            <i class="fas fa-box-open text-4xl mb-4 text-gray-300 md:text-4xl text-2xl"></i>
+                            <p class="text-lg font-medium md:text-lg text-base">No items found</p>
+                            <p class="text-sm mobile-text-sm">Add your first item to get started!</p>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            tbody.innerHTML = filteredItems.map(item => {
+                const stockStatus = item.stock <= item.minStock ? 'text-red-600 font-bold' : 'text-green-600';
+                const stockIcon = item.stock <= item.minStock ? 'fas fa-exclamation-triangle' : 'fas fa-check-circle';
+                
+                return `
+                    <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="px-6 py-4 mobile-px-2 mobile-py-2">
+                            <div class="font-medium text-gray-900 mobile-text-sm">${item.name}</div>
+                            <div class="md:hidden text-xs text-gray-500 mt-1">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800 mr-2">
+                                    ${item.category}
+                                </span>
+                                ₹${item.price.toLocaleString()}
+                            </div>
+                        </td>
+                        <td class="px-6 py-4 mobile-hidden md:table-cell">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                                ${item.category}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4 mobile-px-2 mobile-py-2">
+                            <div class="flex items-center space-x-2 mobile-space-x-1">
+                                <i class="${stockIcon} ${stockStatus} mobile-text-sm"></i>
+                                <span class="${stockStatus} font-medium mobile-text-sm">${item.stock}</span>
+                            </div>
+                            <div class="text-xs text-gray-500 mobile-text-sm">Min: ${item.minStock}</div>
+                        </td>
+                        <td class="px-6 py-4 mobile-hidden md:table-cell">
+                            <div class="font-medium">₹${item.price.toLocaleString()}</div>
+                            <div class="text-xs text-gray-500">Value: ₹${(item.stock * item.price).toLocaleString()}</div>
+                        </td>
+                        <td class="px-6 py-4 mobile-px-2 mobile-py-2">
+                            <div class="flex gap-2 mobile-gap-1 mobile-stack">
+                                <button onclick="editItem('${item.id}')" class="bg-blue-500 text-white px-3 py-1 rounded-lg hover:bg-blue-600 transition-colors text-sm flex items-center space-x-1 mobile-px-2 mobile-py-1 mobile-text-sm mobile-full">
+                                    <i class="fas fa-edit"></i>
+                                    <span class="mobile-hidden md:inline">Edit</span>
+                                </button>
+                                <button onclick="deleteItem('${item.id}')" class="bg-red-500 text-white px-3 py-1 rounded-lg hover:bg-red-600 transition-colors text-sm flex items-center space-x-1 mobile-px-2 mobile-py-1 mobile-text-sm mobile-full">
+                                    <i class="fas fa-trash"></i>
+                                    <span class="mobile-hidden md:inline">Delete</span>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Update recent activity
+        function updateRecentActivity() {
+            const container = document.getElementById('recentActivity');
+            
+            if (recentActivity.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-gray-500">
+                        <i class="fas fa-clock text-3xl mb-2"></i>
+                        <p>No recent activity</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            const sortedActivity = recentActivity.slice().sort((a, b) => 
+                new Date(b.timestamp) - new Date(a.timestamp)
+            ).slice(0, 10);
+            
+            container.innerHTML = sortedActivity.map(activity => {
+                const icon = getActivityIcon(activity.type);
+                const color = getActivityColor(activity.type);
+                
+                return `
+                    <div class="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg">
+                        <div class="flex-shrink-0">
+                            <div class="w-8 h-8 ${color} rounded-full flex items-center justify-center">
+                                <i class="${icon} text-white text-sm"></i>
+                            </div>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium text-gray-900">${activity.description}</p>
+                            <p class="text-xs text-gray-500">${formatTimeAgo(activity.timestamp)}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Update sync status
+        function updateSyncStatus() {
+            const syncDot = document.getElementById('syncDot');
+            const syncText = document.getElementById('syncText');
+            const syncStatusText = document.getElementById('syncStatusText');
+            const syncStatusIcon = document.getElementById('syncStatusIcon');
+            const devicesBadge = document.getElementById('devicesBadge');
+            
+            if (dbConfig.autoSync && dbConfig.url) {
+                syncDot.className = 'w-2 h-2 bg-green-500 rounded-full pulse-green';
+                syncText.textContent = 'Online';
+                if (syncStatusText) {
+                    syncStatusText.textContent = 'Online';
+                    syncStatusText.className = 'text-3xl font-bold text-green-600 mt-1';
+                }
+                if (syncStatusIcon) {
+                    syncStatusIcon.className = 'bg-gradient-to-r from-green-400 to-green-600 p-4 rounded-xl';
+                    syncStatusIcon.innerHTML = '<i class="fas fa-check text-white text-2xl"></i>';
+                }
+            } else {
+                syncDot.className = 'w-2 h-2 bg-red-500 rounded-full';
+                syncText.textContent = 'Offline';
+                if (syncStatusText) {
+                    syncStatusText.textContent = 'Offline';
+                    syncStatusText.className = 'text-3xl font-bold text-red-600 mt-1';
+                }
+                if (syncStatusIcon) {
+                    syncStatusIcon.className = 'bg-gradient-to-r from-red-400 to-red-600 p-4 rounded-xl';
+                    syncStatusIcon.innerHTML = '<i class="fas fa-times text-white text-2xl"></i>';
+                }
+            }
+            
+            if (devicesBadge) {
+                devicesBadge.textContent = connectedDevices.length;
+            }
+        }
+
+        // Update database configuration from form
+        function updateDbConfig() {
+            const url = document.getElementById('databaseUrl').value.trim();
+            const deviceName = document.getElementById('deviceName').value.trim();
+            const syncInterval = parseInt(document.getElementById('syncInterval').value);
+            
+            if (!url) {
+                showNotification('Please enter database URL', 'error');
+                return;
+            }
+            
+            if (!url.startsWith('https://script.google.com/macros/')) {
+                showNotification('Please use a valid Google Apps Script URL', 'error');
+                return;
+            }
+            
+            dbConfig.url = url;
+            dbConfig.deviceName = deviceName || dbConfig.deviceName;
+            dbConfig.syncInterval = syncInterval || 2; // Default to 2 seconds for instant sync
+            
+            saveDbConfig();
+            updateSyncStatus();
+            updateSyncTab();
+            
+            showNotification('✅ Database configured! Instant Auto-Sync starting...', 'success');
+            
+            // Auto-start instant sync after saving
+            setTimeout(() => {
+                startInstantAutoSync();
+            }, 1000);
+        }
+
+        // Helper function to get category display text
+        function getCategoryDisplayText(categoryValue) {
+            const categoryMap = {
+                'Electronics': '📱 Electronics',
+                'Clothing': '👕 Clothing',
+                'Books': '📚 Books',
+                'Food & Beverages': '🍕 Food & Beverages',
+                'Home & Garden': '🏠 Home & Garden',
+                'Sports & Fitness': '⚽ Sports & Fitness',
+                'Beauty & Health': '💄 Beauty & Health',
+                'Automotive': '🚗 Automotive'
+            };
+            return categoryMap[categoryValue] || categoryValue;
+        }
+
+        // Update sync tab
+        function updateSyncTab() {
+            // Load current config into form
+            document.getElementById('databaseUrl').value = dbConfig.url || '';
+            document.getElementById('deviceName').value = dbConfig.deviceName || '';
+            document.getElementById('syncInterval').value = dbConfig.syncInterval || 2;
+            
+            // Update sync interval display
+            const syncIntervalInput = document.getElementById('syncIntervalInput');
+            const syncIntervalValue = dbConfig.syncInterval || 2;
+            const syncIntervalMap = {
+                '1': '1 second (Ultra Fast)',
+                '2': '2 seconds (Instant)',
+                '3': '3 seconds (Very Fast)',
+                '5': '5 seconds (Fast)',
+                '10': '10 seconds (Normal)'
+            };
+            syncIntervalInput.value = syncIntervalMap[syncIntervalValue] || '2 seconds (Instant)';
+            
+            // Update status displays
+            document.getElementById('connectedDevices').textContent = connectedDevices.length;
+            document.getElementById('syncMode').textContent = dbConfig.autoSync ? 'Instant' : 'Manual';
+            document.getElementById('lastSync').textContent = dbConfig.lastSync ? formatTimeAgo(dbConfig.lastSync) : 'Never';
+            
+            // Update connection status
+            const connectionStatus = document.getElementById('connectionStatus');
+            if (dbConfig.autoSync && dbConfig.url) {
+                connectionStatus.innerHTML = `
+                    <div class="w-3 h-3 bg-green-500 rounded-full pulse-green"></div>
+                    <span class="text-sm font-medium text-green-600">Connected</span>
+                `;
+            } else {
+                connectionStatus.innerHTML = `
+                    <div class="w-3 h-3 bg-red-500 rounded-full animate-pulse"></div>
+                    <span class="text-sm font-medium text-red-600">Disconnected</span>
+                `;
+            }
+            
+            // Update auto-sync button
+            const autoSyncBtn = document.getElementById('autoSyncBtn');
+            if (dbConfig.autoSync) {
+                autoSyncBtn.innerHTML = '<i class="fas fa-pause"></i><span>Stop Instant Sync</span>';
+                autoSyncBtn.className = autoSyncBtn.className.replace('from-purple-500 to-purple-600', 'from-red-500 to-red-600');
+            } else {
+                autoSyncBtn.innerHTML = '<i class="fas fa-play"></i><span>Start Instant Sync</span>';
+                autoSyncBtn.className = autoSyncBtn.className.replace('from-red-500 to-red-600', 'from-purple-500 to-purple-600');
+            }
+            
+            updateDevicesList();
+        }
+
+        // Update devices list
+        function updateDevicesList() {
+            const container = document.getElementById('devicesList');
+            
+            if (connectedDevices.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-gray-500">
+                        <i class="fas fa-mobile-alt text-3xl mb-2"></i>
+                        <p>No devices connected</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = connectedDevices.map(device => `
+                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-3 h-3 ${device.status === 'online' ? 'bg-green-500' : 'bg-red-500'} rounded-full"></div>
+                        <div>
+                            <div class="font-medium">${device.deviceName}</div>
+                            <div class="text-sm text-gray-500">${device.deviceId}</div>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-sm font-medium ${device.status === 'online' ? 'text-green-600' : 'text-red-600'}">${device.status}</div>
+                        <div class="text-xs text-gray-500">${formatTimeAgo(device.lastSeen)}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Global variable to track edit mode
+        let editingItemId = null;
+
+        // Edit item
+        function editItem(itemId) {
+            const item = items.find(item => item.id === itemId);
+            if (!item) return;
+            
+            // Set edit mode
+            editingItemId = itemId;
+            
+            document.getElementById('itemName').value = item.name;
+            document.getElementById('itemCategoryInput').value = getCategoryDisplayText(item.category);
+            document.getElementById('itemCategory').value = item.category;
+            document.getElementById('itemStock').value = item.stock;
+            document.getElementById('itemPrice').value = item.price;
+            document.getElementById('itemMinStock').value = item.minStock;
+            
+            // Update form button text to indicate edit mode
+            const submitBtn = document.querySelector('#addItemForm button[type="submit"]');
+            submitBtn.innerHTML = '<i class="fas fa-save text-xl"></i><span>Update Item</span>';
+            submitBtn.className = submitBtn.className.replace('from-purple-600 to-purple-700', 'from-blue-600 to-blue-700');
+            
+            // Add cancel edit button
+            const cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.onclick = cancelEdit;
+            cancelBtn.className = 'bg-gradient-to-r from-gray-400 to-gray-500 text-white px-10 py-4 rounded-2xl hover:from-gray-500 hover:to-gray-600 transition-all duration-300 transform hover:scale-105 flex items-center space-x-3 shadow-lg font-semibold text-lg';
+            cancelBtn.innerHTML = '<i class="fas fa-times text-xl"></i><span>Cancel Edit</span>';
+            
+            const buttonContainer = submitBtn.parentElement;
+            if (!buttonContainer.querySelector('[onclick="cancelEdit()"]')) {
+                buttonContainer.appendChild(cancelBtn);
+            }
+            
+            // Switch to inventory tab and scroll to form
+            switchTab('inventory');
+            document.getElementById('addItemForm').scrollIntoView({ behavior: 'smooth' });
+            
+            showNotification(`📝 Editing: ${item.name}`, 'info');
+        }
+
+        // Cancel edit mode
+        function cancelEdit() {
+            editingItemId = null;
+            clearForm();
+            
+            // Reset form button
+            const submitBtn = document.querySelector('#addItemForm button[type="submit"]');
+            submitBtn.innerHTML = '<i class="fas fa-plus text-xl"></i><span>Add Item</span>';
+            submitBtn.className = submitBtn.className.replace('from-blue-600 to-blue-700', 'from-purple-600 to-purple-700');
+            
+            // Remove cancel button
+            const cancelBtn = document.querySelector('[onclick="cancelEdit()"]');
+            if (cancelBtn) {
+                cancelBtn.remove();
+            }
+            
+            showNotification('✅ Edit cancelled', 'info');
+        }
+
+        // Delete item with permanent delete system
+        function deleteItem(itemId) {
+            if (!confirm('Are you sure you want to delete this item? This will be PERMANENTLY deleted from all devices and cannot be restored.')) {
+                return;
+            }
+            
+            const item = items.find(item => item.id === itemId);
+            if (item) {
+                // Create tombstone record for permanent deletion
+                const tombstone = {
+                    id: itemId,
+                    type: 'item',
+                    deletedAt: new Date().toISOString(),
+                    deletedBy: dbConfig.deviceId,
+                    originalName: item.name
+                };
+                
+                // Add to tombstones array
+                tombstones.push(tombstone);
+                
+                // Remove from local arrays
+                items = items.filter(item => item.id !== itemId);
+                filteredItems = filteredItems.filter(item => item.id !== itemId);
+                
+                // Also remove related transactions and create tombstones for them
+                const relatedTransactions = transactions.filter(trans => trans.itemId === itemId);
+                relatedTransactions.forEach(trans => {
+                    const transTombstone = {
+                        id: trans.id,
+                        type: 'transaction',
+                        deletedAt: new Date().toISOString(),
+                        deletedBy: dbConfig.deviceId,
+                        originalItemName: trans.itemName
+                    };
+                    tombstones.push(transTombstone);
+                });
+                
+                transactions = transactions.filter(trans => trans.itemId !== itemId);
+                filteredTransactions = filteredTransactions.filter(trans => trans.itemId !== itemId);
+                
+                addActivity(`PERMANENTLY DELETED: ${item.name} (${relatedTransactions.length} transactions removed)`, 'delete');
+                saveData();
+                saveTombstones();
+                updateAllDisplays();
+                
+                if (currentTab === 'inventory') {
+                    updateItemsTable();
+                }
+                
+                // Instant sync to all devices
+                if (dbConfig.url && dbConfig.autoSync) {
+                    showNotification('🔄 Syncing permanent deletion to all devices...', 'info');
+                    setTimeout(() => {
+                        instantAutoSync();
+                    }, 100);
+                }
+                
+                showNotification(`✅ Item "${item.name}" PERMANENTLY deleted from all devices!`, 'success');
+            }
+        }
+
+        // Update transaction items dropdown
+        function updateTransactionItemsDropdown() {
+            const dropdown = document.getElementById('transactionItem');
+            dropdown.innerHTML = '<option value="">Choose an item...</option>';
+            
+            items.forEach(item => {
+                const option = document.createElement('option');
+                option.value = item.id;
+                option.textContent = `${item.name} (Stock: ${item.stock})`;
+                dropdown.appendChild(option);
+            });
+        }
+
+        // Update transactions table
+        function updateTransactionsTable() {
+            const tbody = document.getElementById('transactionsTableBody');
+            
+            if (filteredTransactions.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="px-6 py-12 text-center text-gray-500">
+                            <i class="fas fa-exchange-alt text-4xl mb-4 text-gray-300"></i>
+                            <p class="text-lg font-medium">No transactions found</p>
+                            <p class="text-sm">Record your first transaction to get started!</p>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            tbody.innerHTML = filteredTransactions.map(transaction => {
+                const typeColor = transaction.type === 'in' ? 'text-green-600 bg-green-100' : 'text-red-600 bg-red-100';
+                const typeIcon = transaction.type === 'in' ? 'fas fa-arrow-up' : 'fas fa-arrow-down';
+                const typeText = transaction.type === 'in' ? 'Stock In' : 'Stock Out';
+                
+                return `
+                    <tr class="hover:bg-gray-50 transition-colors">
+                        <td class="px-6 py-4">
+                            <div class="text-sm font-medium text-gray-900">${new Date(transaction.timestamp).toLocaleString()}</div>
+                        </td>
+                        <td class="px-6 py-4">
+                            <div class="font-medium text-gray-900">${transaction.itemName}</div>
+                        </td>
+                        <td class="px-6 py-4">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${typeColor}">
+                                <i class="${typeIcon} mr-1"></i>
+                                ${typeText}
+                            </span>
+                        </td>
+                        <td class="px-6 py-4">
+                            <div class="font-medium ${transaction.type === 'in' ? 'text-green-600' : 'text-red-600'}">
+                                ${transaction.type === 'in' ? '+' : '-'}${transaction.quantity}
+                            </div>
+                        </td>
+                        <td class="px-6 py-4">
+                            <div class="text-sm text-gray-600">${transaction.notes || '-'}</div>
+                        </td>
+                        <td class="px-6 py-4">
+                            <button onclick="deleteTransaction('${transaction.id}')" class="bg-red-500 text-white px-3 py-1 rounded-lg hover:bg-red-600 transition-colors text-sm flex items-center space-x-1">
+                                <i class="fas fa-trash"></i>
+                                <span>Delete</span>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Update low stock table
+        function updateLowStockTable() {
+            const tbody = document.getElementById('lowStockTableBody');
+            const lowStockItems = items.filter(item => item.stock <= item.minStock);
+            
+            if (lowStockItems.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-6 py-12 text-center text-gray-500">
+                            <i class="fas fa-check-circle text-4xl mb-4 text-green-300"></i>
+                            <p class="text-lg font-medium text-green-600">All items are well stocked!</p>
+                            <p class="text-sm">No items below minimum stock level</p>
+                        </td>
+                    </tr>
+                `;
+            } else {
+                tbody.innerHTML = lowStockItems.map(item => {
+                    const shortage = item.minStock - item.stock;
+                    const urgencyLevel = item.stock === 0 ? 'text-red-800 bg-red-200' : 
+                                       item.stock < item.minStock / 2 ? 'text-red-700 bg-red-100' : 'text-orange-700 bg-orange-100';
+                    
+                    return `
+                        <tr class="hover:bg-red-50 transition-colors">
+                            <td class="px-6 py-4">
+                                <div class="font-medium text-gray-900">${item.name}</div>
+                                <div class="text-sm text-gray-500">₹${item.price.toLocaleString()}</div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-purple-100 text-purple-800">
+                                    ${item.category}
+                                </span>
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="font-bold text-red-600">${item.stock}</div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <div class="font-medium text-gray-800">${item.minStock}</div>
+                            </td>
+                            <td class="px-6 py-4">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold ${urgencyLevel}">
+                                    ${shortage > 0 ? shortage : 0}
+                                </span>
+                            </td>
+                            <td class="px-6 py-4">
+                                <button onclick="quickRestock('${item.id}')" class="bg-green-500 text-white px-3 py-1 rounded-lg hover:bg-green-600 transition-colors text-sm flex items-center space-x-1">
+                                    <i class="fas fa-plus"></i>
+                                    <span>Restock</span>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+            
+            // Update count
+            document.getElementById('lowStockCount').textContent = lowStockItems.length;
+        }
+
+        // Update low stock badge
+        function updateLowStockBadge() {
+            const lowStockItems = items.filter(item => item.stock <= item.minStock);
+            const badge = document.getElementById('lowStockBadge');
+            if (badge) {
+                badge.textContent = lowStockItems.length;
+                badge.className = lowStockItems.length > 0 ? 
+                    'bg-red-500 text-white text-xs px-2 py-1 rounded-full ml-1' :
+                    'bg-green-500 text-white text-xs px-2 py-1 rounded-full ml-1';
+            }
+        }
+
+        // Clear form
+        function clearForm() {
+            document.getElementById('addItemForm').reset();
+            
+            // Clear searchable dropdown values
+            document.getElementById('itemCategoryInput').value = '';
+            document.getElementById('itemCategory').value = '';
+            
+            // Reset edit mode if active
+            if (editingItemId) {
+                editingItemId = null;
+                
+                // Reset form button
+                const submitBtn = document.querySelector('#addItemForm button[type="submit"]');
+                submitBtn.innerHTML = '<i class="fas fa-plus text-xl"></i><span>Add Item</span>';
+                submitBtn.className = submitBtn.className.replace('from-blue-600 to-blue-700', 'from-purple-600 to-purple-700');
+                
+                // Remove cancel button
+                const cancelBtn = document.querySelector('[onclick="cancelEdit()"]');
+                if (cancelBtn) {
+                    cancelBtn.remove();
+                }
+            }
+            
+            // Reset field styling
+            const nameField = document.getElementById('itemName');
+            nameField.style.borderColor = '';
+            nameField.style.backgroundColor = '';
+        }
+
+        // Clear transaction form
+        function clearTransactionForm() {
+            document.getElementById('transactionForm').reset();
+            
+            // Clear searchable dropdown values
+            document.getElementById('transactionItemInput').value = '';
+            document.getElementById('transactionItem').value = '';
+        }
+
+        // Delete single transaction with permanent delete system
+        function deleteTransaction(transactionId) {
+            if (!confirm('Are you sure you want to delete this transaction? This will be PERMANENTLY deleted from all devices and cannot be restored.')) {
+                return;
+            }
+            
+            const transaction = transactions.find(t => t.id === transactionId);
+            if (!transaction) {
+                showNotification('Transaction not found', 'error');
+                return;
+            }
+            
+            // Create tombstone record for permanent deletion
+            const tombstone = {
+                id: transactionId,
+                type: 'transaction',
+                deletedAt: new Date().toISOString(),
+                deletedBy: dbConfig.deviceId,
+                originalItemName: transaction.itemName
+            };
+            
+            // Add to tombstones array
+            tombstones.push(tombstone);
+            
+            // Find the item and reverse the transaction
+            const item = items.find(item => item.id === transaction.itemId);
+            if (item) {
+                if (transaction.type === 'in') {
+                    // Reverse stock in (subtract the quantity)
+                    item.stock -= transaction.quantity;
+                    if (item.stock < 0) item.stock = 0; // Prevent negative stock
+                } else {
+                    // Reverse stock out (add the quantity back)
+                    item.stock += transaction.quantity;
+                }
+                item.updatedAt = new Date().toISOString();
+            }
+            
+            // Remove transaction from arrays
+            transactions = transactions.filter(t => t.id !== transactionId);
+            filteredTransactions = filteredTransactions.filter(t => t.id !== transactionId);
+            
+            addActivity(`PERMANENTLY DELETED transaction: ${transaction.itemName} (${transaction.type === 'in' ? '+' : '-'}${transaction.quantity})`, 'delete');
+            saveData();
+            saveTombstones();
+            updateAllDisplays();
+            
+            if (currentTab === 'transactions') {
+                updateTransactionsTable();
+            }
+            
+            // Instant sync to all devices
+            if (dbConfig.url && dbConfig.autoSync) {
+                showNotification('🔄 Syncing permanent deletion to all devices...', 'info');
+                setTimeout(() => {
+                    instantAutoSync();
+                }, 100);
+            }
+            
+            showNotification('✅ Transaction PERMANENTLY deleted from all devices!', 'success');
+        }
+
+        // Quick restock function
+        function quickRestock(itemId) {
+            const item = items.find(item => item.id === itemId);
+            if (!item) return;
+            
+            const restockAmount = prompt(`How many units of "${item.name}" do you want to add?`, item.minStock - item.stock + 10);
+            if (restockAmount && !isNaN(restockAmount) && parseInt(restockAmount) > 0) {
+                const quantity = parseInt(restockAmount);
+                
+                // Create transaction
+                const transaction = {
+                    id: 'trans_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                    itemId: itemId,
+                    itemName: item.name,
+                    type: 'in',
+                    quantity: quantity,
+                    notes: 'Quick restock from low stock alert',
+                    timestamp: new Date().toISOString()
+                };
+                
+                // Update stock
+                item.stock += quantity;
+                item.updatedAt = new Date().toISOString();
+                
+                // Add transaction
+                transactions.unshift(transaction);
+                filteredTransactions.unshift(transaction);
+                
+                addActivity(`Quick Restock: ${item.name} (+${quantity})`, 'add');
+                saveData();
+                updateAllDisplays();
+                
+                showNotification(`✅ Restocked ${item.name} with ${quantity} units!`, 'success');
+            }
+        }
+
+        // Add activity
+        function addActivity(description, type) {
+            const activity = {
+                id: 'activity_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+                description: description,
+                type: type,
+                timestamp: new Date().toISOString()
+            };
+            
+            recentActivity.unshift(activity);
+            
+            // Keep only last 50 activities
+            if (recentActivity.length > 50) {
+                recentActivity = recentActivity.slice(0, 50);
+            }
+        }
+
+        // Clear all activity
+        function clearAllActivity() {
+            if (confirm('Are you sure you want to clear all activity history?')) {
+                recentActivity = [];
+                saveData();
+                updateRecentActivity();
+                showNotification('✅ Activity history cleared!', 'success');
+            }
+        }
+
+        // Get activity icon
+        function getActivityIcon(type) {
+            switch (type) {
+                case 'add': return 'fas fa-plus';
+                case 'edit': return 'fas fa-edit';
+                case 'delete': return 'fas fa-trash';
+                case 'sync': return 'fas fa-sync';
+                default: return 'fas fa-circle';
+            }
+        }
+
+        // Get activity color
+        function getActivityColor(type) {
+            switch (type) {
+                case 'add': return 'bg-green-500';
+                case 'edit': return 'bg-blue-500';
+                case 'delete': return 'bg-red-500';
+                case 'sync': return 'bg-purple-500';
+                default: return 'bg-gray-500';
+            }
+        }
+
+        // Format time ago
+        function formatTimeAgo(timestamp) {
+            const now = new Date();
+            const time = new Date(timestamp);
+            const diff = now - time;
+            
+            const minutes = Math.floor(diff / 60000);
+            const hours = Math.floor(diff / 3600000);
+            const days = Math.floor(diff / 86400000);
+            
+            if (minutes < 1) return 'Just now';
+            if (minutes < 60) return minutes + ' minutes ago';
+            if (hours < 24) return hours + ' hours ago';
+            return days + ' days ago';
+        }
+
+        // Show notification
+        function showNotification(message, type) {
+            const notification = document.createElement('div');
+            notification.className = 'notification ' + type;
+            notification.textContent = message;
+            
+            document.body.appendChild(notification);
+            
+            setTimeout(() => notification.classList.add('show'), 100);
+            
+            setTimeout(() => {
+                notification.classList.remove('show');
+                setTimeout(() => {
+                    if (notification.parentNode) {
+                        notification.parentNode.removeChild(notification);
+                    }
+                }, 300);
+            }, 3000);
+        }
+
+        // Show sync indicator
+        function showSyncIndicator() {
+            document.getElementById('syncIndicator').classList.add('show');
+        }
+
+        // Hide sync indicator
+        function hideSyncIndicator() {
+            document.getElementById('syncIndicator').classList.remove('show');
+        }
+
+        // Database functions
+        function openDatabaseSetup() {
+            document.getElementById('databaseModal').classList.remove('hidden');
+        }
+
+        function closeDatabaseSetup() {
+            document.getElementById('databaseModal').classList.add('hidden');
+        }
+
+        function testConnection() {
+            const url = document.getElementById('databaseUrl').value.trim();
+            
+            if (!url) {
+                showNotification('Please enter a valid URL', 'error');
+                return;
+            }
+            
+            if (!url.startsWith('https://script.google.com/macros/')) {
+                showNotification('❌ Please use a valid Google Apps Script URL', 'error');
+                return;
+            }
+            
+            showSyncIndicator();
+            showNotification('🔄 Testing connection...', 'info');
+            
+            // Use GET request with query parameters to avoid CORS preflight
+            const testUrl = url + '?action=test&deviceId=' + encodeURIComponent(dbConfig.deviceId) + 
+                           '&deviceName=' + encodeURIComponent(dbConfig.deviceName) + 
+                           '&timestamp=' + encodeURIComponent(new Date().toISOString());
+            
+            // Add timeout to prevent hanging
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 15000); // 15 second timeout
+            
+            fetch(testUrl, {
+                method: 'GET',
+                mode: 'cors',
+                signal: controller.signal
+            })
+            .then(response => {
+                clearTimeout(timeoutId);
+                console.log('Response status:', response.status);
+                console.log('Response headers:', response.headers);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                return response.text(); // Get as text first to handle any format
+            })
+            .then(text => {
+                hideSyncIndicator();
+                console.log('Raw response:', text);
+                
+                try {
+                    const data = JSON.parse(text);
+                    console.log('Parsed response:', data);
+                    
+                    if (data.success !== false) {
+                        showNotification('✅ Connection successful! Server is responding.', 'success');
+                        addSyncLog('Connection test successful', true);
+                    } else {
+                        showNotification('⚠️ Server responded but returned: ' + (data.data || data.message || 'Unknown error'), 'warning');
+                        addSyncLog('Connection test failed: ' + (data.data || data.message), false);
+                    }
+                } catch (parseError) {
+                    console.log('Response is not JSON, treating as success:', text);
+                    if (text.includes('success') || text.includes('ready') || text.includes('working')) {
+                        showNotification('✅ Connection successful! Server is responding.', 'success');
+                        addSyncLog('Connection test successful', true);
+                    } else {
+                        showNotification('⚠️ Server responded with: ' + text.substring(0, 100), 'warning');
+                        addSyncLog('Connection test - unexpected response format', false);
+                    }
+                }
+            })
+            .catch(error => {
+                clearTimeout(timeoutId);
+                hideSyncIndicator();
+                console.error('Connection test error:', error);
+                
+                let errorMessage = 'Connection failed';
+                let helpText = '';
+                
+                if (error.name === 'AbortError') {
+                    errorMessage = 'Connection timeout (15s)';
+                    helpText = 'Server took too long to respond';
+                } else if (error.message.includes('Failed to fetch')) {
+                    errorMessage = 'CORS or Network Error';
+                    helpText = 'Make sure your Google Apps Script is deployed as Web App with "Anyone" access';
+                } else if (error.message.includes('CORS')) {
+                    errorMessage = 'CORS Policy Error';
+                    helpText = 'Deploy your script as Web App with proper permissions';
+                } else {
+                    errorMessage = error.message;
+                }
+                
+                showNotification('❌ ' + errorMessage, 'error');
+                if (helpText) {
+                    setTimeout(() => showNotification('💡 ' + helpText, 'info'), 2000);
+                }
+                addSyncLog('Connection test failed: ' + errorMessage, false);
+            });
+        }
+
+
+
+        function toggleAutoSync() {
+            if (dbConfig.autoSync) {
+                stopInstantSync();
+            } else {
+                startInstantAutoSync();
+            }
+        }
+
+        function stopInstantSync() {
+            dbConfig.autoSync = false;
+            saveDbConfig();
+            
+            if (syncTimer) {
+                clearInterval(syncTimer);
+                syncTimer = null;
+            }
+            
+            if (heartbeatTimer) {
+                clearInterval(heartbeatTimer);
+                heartbeatTimer = null;
+            }
+            
+            updateSyncStatus();
+            updateSyncTab();
+            
+            showNotification('⏸️ Instant Auto-Sync stopped!', 'info');
+        }
+
+        function registerDevice() {
+            // Use GET request to avoid CORS preflight
+            const params = new URLSearchParams({
+                action: 'register',
+                deviceId: dbConfig.deviceId,
+                deviceName: dbConfig.deviceName,
+                timestamp: new Date().toISOString()
+            });
+            
+            const registerUrl = dbConfig.url + '?' + params.toString();
+            
+            fetch(registerUrl, {
+                method: 'GET',
+                mode: 'cors'
+            })
+            .then(response => response.text())
+            .then(text => {
+                try {
+                    const result = JSON.parse(text);
+                    if (result.success !== false) {
+                        console.log('Device registered successfully');
+                        addSyncLog('Device registered successfully', true);
+                    }
+                } catch (e) {
+                    console.log('Device registration response:', text);
+                    addSyncLog('Device registration completed', true);
+                }
+            })
+            .catch(error => {
+                console.error('Device registration failed:', error);
+                addSyncLog('Device registration failed: ' + error.message, false);
+            });
+        }
+
+        function sendHeartbeat() {
+            // Use GET request to avoid CORS preflight
+            const params = new URLSearchParams({
+                action: 'heartbeat',
+                deviceId: dbConfig.deviceId,
+                timestamp: new Date().toISOString()
+            });
+            
+            const heartbeatUrl = dbConfig.url + '?' + params.toString();
+            
+            fetch(heartbeatUrl, {
+                method: 'GET',
+                mode: 'cors'
+            })
+            .then(response => response.text())
+            .then(text => {
+                try {
+                    const result = JSON.parse(text);
+                    if (result.success !== false) {
+                        console.log('Heartbeat sent successfully');
+                    }
+                } catch (e) {
+                    console.log('Heartbeat response:', text);
+                }
+            })
+            .catch(error => {
+                console.error('Heartbeat failed:', error);
+            });
+        }
+
+        function syncWithServer() {
+            if (!dbConfig.url || !dbConfig.autoSync) return;
+            
+            showSyncIndicator();
+            
+            // First upload local data to server
+            uploadLocalDataToServer().then(() => {
+                // Then download latest data from server
+                return downloadDataFromServer();
+            }).then(() => {
+                hideSyncIndicator();
+                dbConfig.lastSync = new Date().toISOString();
+                saveDbConfig();
+                addActivity('Full sync completed', 'sync');
+                addSyncLog('Full sync completed successfully', true);
+                console.log('Full sync successful');
+            }).catch(error => {
+                hideSyncIndicator();
+                console.error('Sync failed:', error);
+                addSyncLog('Sync failed: ' + error.message, false);
+            });
+        }
+
+        // Upload local data to server with tombstones
+        function uploadLocalDataToServer() {
+            return new Promise((resolve, reject) => {
+                if (items.length === 0 && transactions.length === 0 && tombstones.length === 0) {
+                    resolve();
+                    return;
+                }
+
+                // Split data into chunks to avoid URL length limits
+                const itemChunks = chunkArray(items, 10);
+                const transactionChunks = chunkArray(transactions, 20);
+                const tombstoneChunks = chunkArray(tombstones, 30);
+
+                let uploadPromises = [];
+
+                // Upload items in chunks
+                itemChunks.forEach((chunk, index) => {
+                    const params = new URLSearchParams({
+                        action: 'uploadItems',
+                        deviceId: dbConfig.deviceId,
+                        chunkIndex: index,
+                        totalChunks: itemChunks.length,
+                        itemsData: JSON.stringify(chunk),
+                        timestamp: new Date().toISOString()
+                    });
+
+                    const uploadUrl = dbConfig.url + '?' + params.toString();
+                    uploadPromises.push(
+                        fetch(uploadUrl, { method: 'GET', mode: 'cors' })
+                        .then(response => response.text())
+                    );
+                });
+
+                // Upload transactions in chunks
+                transactionChunks.forEach((chunk, index) => {
+                    const params = new URLSearchParams({
+                        action: 'uploadTransactions',
+                        deviceId: dbConfig.deviceId,
+                        chunkIndex: index,
+                        totalChunks: transactionChunks.length,
+                        transactionsData: JSON.stringify(chunk),
+                        timestamp: new Date().toISOString()
+                    });
+
+                    const uploadUrl = dbConfig.url + '?' + params.toString();
+                    uploadPromises.push(
+                        fetch(uploadUrl, { method: 'GET', mode: 'cors' })
+                        .then(response => response.text())
+                    );
+                });
+
+                // Upload tombstones in chunks
+                tombstoneChunks.forEach((chunk, index) => {
+                    const params = new URLSearchParams({
+                        action: 'uploadTombstones',
+                        deviceId: dbConfig.deviceId,
+                        chunkIndex: index,
+                        totalChunks: tombstoneChunks.length,
+                        tombstonesData: JSON.stringify(chunk),
+                        timestamp: new Date().toISOString()
+                    });
+
+                    const uploadUrl = dbConfig.url + '?' + params.toString();
+                    uploadPromises.push(
+                        fetch(uploadUrl, { method: 'GET', mode: 'cors' })
+                        .then(response => response.text())
+                    );
+                });
+
+                Promise.all(uploadPromises)
+                    .then(results => {
+                        console.log('All data uploaded successfully (including tombstones)');
+                        addSyncLog('Local data uploaded to server with permanent delete protection', true);
+                        resolve();
+                    })
+                    .catch(error => {
+                        console.error('Upload failed:', error);
+                        addSyncLog('Upload failed: ' + error.message, false);
+                        reject(error);
+                    });
+            });
+        }
+
+        // Download latest data from server with tombstone sync
+        function downloadDataFromServer() {
+            return new Promise((resolve, reject) => {
+                const params = new URLSearchParams({
+                    action: 'downloadAll',
+                    deviceId: dbConfig.deviceId,
+                    lastSync: dbConfig.lastSync || '1970-01-01T00:00:00.000Z',
+                    timestamp: new Date().toISOString()
+                });
+
+                const downloadUrl = dbConfig.url + '?' + params.toString();
+
+                fetch(downloadUrl, {
+                    method: 'GET',
+                    mode: 'cors'
+                })
+                .then(response => response.text())
+                .then(text => {
+                    try {
+                        const result = JSON.parse(text);
+                        if (result.success && result.data) {
+                            let itemsChanged = false;
+                            let transactionsChanged = false;
+                            let tombstonesChanged = false;
+
+                            // Merge tombstones first (permanent delete records)
+                            if (result.data.tombstones && Array.isArray(result.data.tombstones)) {
+                                const originalTombstoneCount = tombstones.length;
+                                const serverTombstones = result.data.tombstones;
+                                
+                                // Add new tombstones from server
+                                serverTombstones.forEach(serverTombstone => {
+                                    const exists = tombstones.find(t => t.id === serverTombstone.id && t.type === serverTombstone.type);
+                                    if (!exists) {
+                                        tombstones.push(serverTombstone);
+                                        tombstonesChanged = true;
+                                        console.log(`💀 Added tombstone from server: ${serverTombstone.originalName || serverTombstone.originalItemName}`);
+                                        
+                                        // Immediately apply tombstone to local data
+                                        if (serverTombstone.type === 'item') {
+                                            const itemIndex = items.findIndex(item => item.id === serverTombstone.id);
+                                            if (itemIndex >= 0) {
+                                                const deletedItem = items[itemIndex];
+                                                items.splice(itemIndex, 1);
+                                                filteredItems = filteredItems.filter(item => item.id !== serverTombstone.id);
+                                                console.log(`💀 Immediately removed tombstoned item: ${deletedItem.name}`);
+                                                addActivity(`DELETED on other device: ${deletedItem.name}`, 'delete');
+                                            }
+                                        } else if (serverTombstone.type === 'transaction') {
+                                            const transIndex = transactions.findIndex(trans => trans.id === serverTombstone.id);
+                                            if (transIndex >= 0) {
+                                                const deletedTrans = transactions[transIndex];
+                                                transactions.splice(transIndex, 1);
+                                                filteredTransactions = filteredTransactions.filter(trans => trans.id !== serverTombstone.id);
+                                                console.log(`💀 Immediately removed tombstoned transaction: ${deletedTrans.itemName}`);
+                                                addActivity(`DELETED transaction on other device: ${deletedTrans.itemName}`, 'delete');
+                                            }
+                                        }
+                                    }
+                                });
+                                
+                                if (tombstonesChanged) {
+                                    saveTombstones();
+                                    const newTombstones = tombstones.length - originalTombstoneCount;
+                                    if (newTombstones > 0) {
+                                        addSyncLog(`${newTombstones} permanent delete(s) synced from other devices`, true);
+                                        showNotification(`💀 ${newTombstones} item(s) permanently deleted on other devices`, 'warning');
+                                    }
+                                }
+                            }
+
+                            // Merge items with tombstone protection
+                            if (result.data.items && Array.isArray(result.data.items)) {
+                                const originalItemsCount = items.length;
+                                const mergedItems = mergeItemArrays(items, result.data.items);
+                                
+                                if (JSON.stringify(mergedItems) !== JSON.stringify(items)) {
+                                    items = mergedItems;
+                                    filteredItems = items.slice();
+                                    itemsChanged = true;
+                                    
+                                    const newCount = items.length;
+                                    if (newCount < originalItemsCount) {
+                                        const deletedCount = originalItemsCount - newCount;
+                                        addSyncLog(`${deletedCount} item(s) permanently deleted on other devices`, true);
+                                    }
+                                    if (newCount > originalItemsCount) {
+                                        const addedCount = newCount - originalItemsCount;
+                                        addSyncLog(`${addedCount} new item(s) added from other devices`, true);
+                                    }
+                                }
+                            }
+
+                            // Merge transactions with tombstone protection
+                            if (result.data.transactions && Array.isArray(result.data.transactions)) {
+                                const originalTransactionsCount = transactions.length;
+                                const mergedTransactions = mergeTransactionArrays(transactions, result.data.transactions);
+                                
+                                if (JSON.stringify(mergedTransactions) !== JSON.stringify(transactions)) {
+                                    transactions = mergedTransactions;
+                                    filteredTransactions = transactions.slice();
+                                    transactionsChanged = true;
+                                    
+                                    const newCount = transactions.length;
+                                    if (newCount < originalTransactionsCount) {
+                                        const deletedCount = originalTransactionsCount - newCount;
+                                        addSyncLog(`${deletedCount} transaction(s) permanently deleted on other devices`, true);
+                                    }
+                                    if (newCount > originalTransactionsCount) {
+                                        const addedCount = newCount - originalTransactionsCount;
+                                        addSyncLog(`${addedCount} new transaction(s) added from other devices`, true);
+                                    }
+                                }
+                            }
+
+                            if (itemsChanged || transactionsChanged || tombstonesChanged) {
+                                saveData();
+                                updateAllDisplays();
+                                
+                                let changeMessage = '📥 Synced: ';
+                                const changes = [];
+                                if (itemsChanged) changes.push('Items');
+                                if (transactionsChanged) changes.push('Transactions');
+                                if (tombstonesChanged) changes.push('Permanent Deletes');
+                                changeMessage += changes.join(' & ') + ' updated';
+                                
+                                showNotification(changeMessage, 'success');
+                                addSyncLog('Data synchronized successfully with permanent delete protection', true);
+                                
+                                // Clean up old tombstones (older than 30 days) to prevent database bloat
+                                cleanupOldTombstones();
+                            }
+
+                            resolve();
+                        } else {
+                            addSyncLog('No server data to download', true);
+                            resolve();
+                        }
+                    } catch (e) {
+                        console.log('Download response (non-JSON):', text);
+                        addSyncLog('Download completed', true);
+                        resolve();
+                    }
+                })
+                .catch(error => {
+                    console.error('Download failed:', error);
+                    addSyncLog('Download failed: ' + error.message, false);
+                    reject(error);
+                });
+            });
+        }
+        
+        // Helper function to merge item arrays with tombstone checking
+        function mergeItemArrays(localItems, serverItems) {
+            const merged = [...localItems];
+            let hasChanges = false;
+            
+            // First, check for tombstones and remove permanently deleted items
+            const tombstoneIds = new Set(tombstones.filter(t => t.type === 'item').map(t => t.id));
+            
+            // Remove any items that have tombstones (permanently deleted)
+            const beforeTombstoneCount = merged.length;
+            const itemsAfterTombstone = merged.filter(item => !tombstoneIds.has(item.id));
+            if (itemsAfterTombstone.length < beforeTombstoneCount) {
+                hasChanges = true;
+                const deletedCount = beforeTombstoneCount - itemsAfterTombstone.length;
+                console.log(`💀 Removed ${deletedCount} tombstoned items from local storage`);
+                showNotification(`🗑️ ${deletedCount} item(s) permanently deleted on other devices`, 'warning');
+            }
+            merged.length = 0;
+            merged.push(...itemsAfterTombstone);
+            
+            // Filter server items to exclude tombstoned items
+            const validServerItems = serverItems.filter(item => !tombstoneIds.has(item.id));
+            
+            // Add/update items from server (excluding tombstoned ones)
+            validServerItems.forEach(serverItem => {
+                const existingIndex = merged.findIndex(item => item.id === serverItem.id);
+                
+                if (existingIndex >= 0) {
+                    // Compare timestamps to determine which version is newer
+                    const localTimestamp = new Date(merged[existingIndex].updatedAt || 0);
+                    const serverTimestamp = new Date(serverItem.updatedAt || 0);
+                    
+                    if (serverTimestamp > localTimestamp) {
+                        merged[existingIndex] = serverItem;
+                        hasChanges = true;
+                        console.log(`📥 Updated item from server: ${serverItem.name}`);
+                    }
+                } else {
+                    // Check if this item was previously tombstoned
+                    if (!tombstoneIds.has(serverItem.id)) {
+                        merged.push(serverItem);
+                        hasChanges = true;
+                        console.log(`📥 Added new item from server: ${serverItem.name}`);
+                    }
+                }
+            });
+            
+            if (hasChanges) {
+                console.log(`🔄 Merged items: ${merged.length} total (tombstone protection active)`);
+            }
+            
+            return merged;
+        }
+
+        // Helper function to merge transaction arrays with tombstone checking
+        function mergeTransactionArrays(localTransactions, serverTransactions) {
+            const merged = [...localTransactions];
+            let hasChanges = false;
+            
+            // First, check for tombstones and remove permanently deleted transactions
+            const tombstoneIds = new Set(tombstones.filter(t => t.type === 'transaction').map(t => t.id));
+            
+            // Remove any transactions that have tombstones (permanently deleted)
+            const beforeTombstoneCount = merged.length;
+            const transactionsAfterTombstone = merged.filter(trans => !tombstoneIds.has(trans.id));
+            if (transactionsAfterTombstone.length < beforeTombstoneCount) {
+                hasChanges = true;
+                const deletedCount = beforeTombstoneCount - transactionsAfterTombstone.length;
+                console.log(`💀 Removed ${deletedCount} tombstoned transactions from local storage`);
+                showNotification(`🗑️ ${deletedCount} transaction(s) permanently deleted on other devices`, 'warning');
+            }
+            merged.length = 0;
+            merged.push(...transactionsAfterTombstone);
+            
+            // Filter server transactions to exclude tombstoned ones
+            const validServerTransactions = serverTransactions.filter(trans => !tombstoneIds.has(trans.id));
+            
+            // Add/update transactions from server (excluding tombstoned ones)
+            validServerTransactions.forEach(serverTransaction => {
+                const existingIndex = merged.findIndex(trans => trans.id === serverTransaction.id);
+                
+                if (existingIndex >= 0) {
+                    // Compare timestamps to determine which version is newer
+                    const localTimestamp = new Date(merged[existingIndex].timestamp || 0);
+                    const serverTimestamp = new Date(serverTransaction.timestamp || 0);
+                    
+                    if (serverTimestamp > localTimestamp) {
+                        merged[existingIndex] = serverTransaction;
+                        hasChanges = true;
+                        console.log(`📥 Updated transaction from server: ${serverTransaction.itemName}`);
+                    }
+                } else {
+                    // Check if this transaction was previously tombstoned
+                    if (!tombstoneIds.has(serverTransaction.id)) {
+                        merged.push(serverTransaction);
+                        hasChanges = true;
+                        console.log(`📥 Added new transaction from server: ${serverTransaction.itemName}`);
+                    }
+                }
+            });
+            
+            if (hasChanges) {
+                console.log(`🔄 Merged transactions: ${merged.length} total (tombstone protection active)`);
+            }
+            
+            // Sort by timestamp (newest first)
+            return merged.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+        }
+
+        // Helper function to split array into chunks
+        function chunkArray(array, chunkSize) {
+            const chunks = [];
+            for (let i = 0; i < array.length; i += chunkSize) {
+                chunks.push(array.slice(i, i + chunkSize));
+            }
+            return chunks;
+        }
+
+        function manualSync() {
+            if (!dbConfig.url) {
+                showNotification('Please configure database URL first', 'error');
+                return;
+            }
+            
+            showNotification('🔄 Manual sync initiated...', 'info');
+            showSyncIndicator();
+            
+            // Force full sync regardless of auto-sync setting
+            uploadLocalDataToServer().then(() => {
+                return downloadDataFromServer();
+            }).then(() => {
+                hideSyncIndicator();
+                dbConfig.lastSync = new Date().toISOString();
+                saveDbConfig();
+                addActivity('Manual sync completed', 'sync');
+                addSyncLog('Manual sync completed successfully', true);
+                showNotification('✅ Manual sync completed successfully!', 'success');
+                console.log('Manual sync successful');
+            }).catch(error => {
+                hideSyncIndicator();
+                console.error('Manual sync failed:', error);
+                addSyncLog('Manual sync failed: ' + error.message, false);
+                showNotification('❌ Manual sync failed: ' + error.message, 'error');
+            });
+        }
+
+        // Start instant auto-sync system
+        function startInstantAutoSync() {
+            if (!dbConfig.url) {
+                console.log('No database URL configured');
+                return;
+            }
+            
+            dbConfig.autoSync = true;
+            saveDbConfig();
+            
+            // Register device
+            registerDevice();
+            
+            // Start continuous sync timer (using configured interval)
+            const intervalMs = (dbConfig.syncInterval || 2) * 1000;
+            syncTimer = setInterval(() => {
+                instantAutoSync();
+            }, intervalMs);
+            
+            // Start heartbeat timer
+            heartbeatTimer = setInterval(() => {
+                sendHeartbeat();
+            }, 15000); // Every 15 seconds
+            
+            updateSyncStatus();
+            console.log('🚀 Instant Auto-Sync Started - Real-time sync every 2 seconds');
+            showNotification('🚀 Instant Auto-Sync Active! Real-time sync across all devices.', 'success');
+        }
+
+        // Instant auto-sync function (silent background sync)
+        function instantAutoSync() {
+            if (!dbConfig.url) return;
+            
+            // Silent sync without notifications
+            uploadLocalDataToServer().then(() => {
+                return downloadDataFromServer();
+            }).then(() => {
+                dbConfig.lastSync = new Date().toISOString();
+                saveDbConfig();
+                console.log('⚡ Silent sync completed');
+                
+                // Update sync indicator briefly
+                const syncDot = document.getElementById('syncDot');
+                if (syncDot) {
+                    syncDot.classList.add('pulse-green');
+                    setTimeout(() => {
+                        syncDot.classList.remove('pulse-green');
+                    }, 1000);
+                }
+            }).catch(error => {
+                console.error('Silent sync failed:', error);
+                // Don't show error notifications for background sync
+            });
+        }
+        
+        // Function to upload local data to server
+        function uploadLocalData() {
+            if (!dbConfig.url || items.length === 0) return;
+            
+            // Create a form to send data via GET parameters (limited but works)
+            const itemsData = encodeURIComponent(JSON.stringify(items.slice(0, 5))); // Limit to avoid URL length issues
+            
+            const params = new URLSearchParams({
+                action: 'upload',
+                deviceId: dbConfig.deviceId,
+                itemsData: itemsData,
+                timestamp: new Date().toISOString()
+            });
+            
+            const uploadUrl = dbConfig.url + '?' + params.toString();
+            
+            // Only upload if URL is not too long
+            if (uploadUrl.length < 2000) {
+                fetch(uploadUrl, {
+                    method: 'GET',
+                    mode: 'cors'
+                })
+                .then(response => response.text())
+                .then(text => {
+                    console.log('Data upload response:', text);
+                    addSyncLog('Local data uploaded to server', true);
+                })
+                .catch(error => {
+                    console.error('Data upload failed:', error);
+                    addSyncLog('Data upload failed: ' + error.message, false);
+                });
+            }
+        }
+
+        function resetDatabase() {
+            if (!confirm('Are you sure you want to reset the database? This will clear all data on the server.')) {
+                return;
+            }
+            
+            // This would require additional server-side implementation
+            showNotification('Database reset functionality requires server-side implementation', 'warning');
+        }
+
+        function copyScriptCode() {
+            const codeElement = document.getElementById('scriptCode');
+            const code = codeElement.textContent || codeElement.innerText;
+            
+            // Try modern clipboard API first
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(() => {
+                    showNotification('✅ Code copied to clipboard!', 'success');
+                }).catch(err => {
+                    console.error('Clipboard API failed:', err);
+                    fallbackCopyTextToClipboard(code);
+                });
+            } else {
+                // Fallback for older browsers
+                fallbackCopyTextToClipboard(code);
+            }
+        }
+        
+        function fallbackCopyTextToClipboard(text) {
+            const textArea = document.createElement("textarea");
+            textArea.value = text;
+            textArea.style.top = "0";
+            textArea.style.left = "0";
+            textArea.style.position = "fixed";
+            textArea.style.opacity = "0";
+            
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showNotification('✅ Code copied to clipboard!', 'success');
+                } else {
+                    showNotification('❌ Failed to copy code. Please copy manually.', 'error');
+                }
+            } catch (err) {
+                console.error('Fallback copy failed:', err);
+                showNotification('❌ Copy failed. Please select and copy the code manually.', 'error');
+            }
+            
+            document.body.removeChild(textArea);
+        }
+
+        // Settings functions
+        function openSettings() {
+            document.getElementById('settingsModal').classList.remove('hidden');
+            updateDashboardStats(); // Update settings display
+        }
+
+        function closeSettings() {
+            document.getElementById('settingsModal').classList.add('hidden');
+        }
+
+        function exportData() {
+            const data = {
+                items: items,
+                activity: recentActivity,
+                config: dbConfig,
+                exportDate: new Date().toISOString()
+            };
+            
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'stockmaster-pro-backup-' + new Date().toISOString().split('T')[0] + '.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            showNotification('✅ Data exported successfully!', 'success');
+        }
+
+        function importData() {
+            document.getElementById('importFileInput').click();
+        }
+
+        function handleFileImport(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    
+                    if (data.items) {
+                        items = data.items;
+                        filteredItems = items.slice();
+                    }
+                    
+                    if (data.activity) {
+                        recentActivity = data.activity;
+                    }
+                    
+                    saveData();
+                    updateAllDisplays();
+                    
+                    showNotification('✅ Data imported successfully!', 'success');
+                } catch (error) {
+                    showNotification('❌ Invalid file format', 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function clearAllData() {
+            // Double confirmation for complete reset
+            if (!confirm('⚠️ WARNING: This will PERMANENTLY delete ALL data including:\n\n• All Items & Categories\n• All Transactions\n• All Activity History\n• All Sync Settings\n• All Device Configuration\n• All Tombstone Records\n\nThis action CANNOT be undone!\n\nAre you absolutely sure?')) {
+                return;
+            }
+            
+            // Second confirmation
+            if (!confirm('🚨 FINAL CONFIRMATION:\n\nThis will completely reset the app to factory settings.\nAll your data will be lost forever.\n\nType YES in your mind and click OK to proceed, or Cancel to abort.')) {
+                return;
+            }
+            
+            try {
+                // Clear all data arrays
+                items = [];
+                transactions = [];
+                filteredItems = [];
+                filteredTransactions = [];
+                recentActivity = [];
+                syncActivityLog = [];
+                tombstones = [];
+                connectedDevices = [];
+                
+                // Reset database configuration
+                dbConfig = {
+                    url: '',
+                    deviceId: '',
+                    deviceName: '',
+                    syncInterval: 5,
+                    autoSync: false
+                };
+                
+                // Stop all sync timers
+                if (syncTimer) {
+                    clearInterval(syncTimer);
+                    syncTimer = null;
+                }
+                
+                if (heartbeatTimer) {
+                    clearInterval(heartbeatTimer);
+                    heartbeatTimer = null;
+                }
+                
+                // Clear all localStorage data
+                localStorage.removeItem('stockmaster_items');
+                localStorage.removeItem('stockmaster_transactions');
+                localStorage.removeItem('stockmaster_activity');
+                localStorage.removeItem('stockmaster_sync_log');
+                localStorage.removeItem('stockmaster_tombstones');
+                localStorage.removeItem('stockmaster_custom_categories');
+                localStorage.removeItem('stockmaster_db_config');
+                
+                // Reset forms
+                document.getElementById('addItemForm').reset();
+                document.getElementById('transactionForm').reset();
+                document.getElementById('databaseUrl').value = '';
+                document.getElementById('deviceName').value = '';
+                document.getElementById('syncInterval').value = '5';
+                
+                // Reset edit mode if active
+                if (editingItemId) {
+                    editingItemId = null;
+                    const submitBtn = document.querySelector('#addItemForm button[type="submit"]');
+                    submitBtn.innerHTML = '<i class="fas fa-plus text-xl"></i><span>Add Item</span>';
+                    submitBtn.className = submitBtn.className.replace('from-blue-600 to-blue-700', 'from-purple-600 to-purple-700');
+                    
+                    const cancelBtn = document.querySelector('[onclick="cancelEdit()"]');
+                    if (cancelBtn) {
+                        cancelBtn.remove();
+                    }
+                }
+                
+                // Reset search boxes
+                document.getElementById('itemSearchBox').value = '';
+                document.getElementById('transactionSearchBox').value = '';
+                
+                // Generate new device ID
+                dbConfig.deviceId = 'device_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+                dbConfig.deviceName = 'Device ' + new Date().toLocaleDateString();
+                
+                // Save the reset configuration
+                saveDbConfig();
+                
+                // Update all displays
+                updateAllDisplays();
+                updateSyncTab();
+                
+                // Switch to dashboard
+                switchTab('dashboard');
+                
+                // Close settings modal
+                closeSettings();
+                
+                showNotification('🔄 Complete Reset Successful!', 'success');
+                setTimeout(() => {
+                    showNotification('✅ App reset to factory settings. All data cleared!', 'success');
+                }, 1500);
+                
+                console.log('🔄 Complete app reset performed');
+                
+            } catch (error) {
+                console.error('Error during reset:', error);
+                showNotification('❌ Reset failed: ' + error.message, 'error');
+            }
+        }
+
+        // Clear sync log
+        function clearSyncLog() {
+            if (confirm('Are you sure you want to clear the sync activity log?')) {
+                syncActivityLog = [];
+                saveData();
+                updateSyncActivityLog();
+                showNotification('✅ Sync log cleared!', 'success');
+            }
+        }
+
+        // Update sync activity log
+        function updateSyncActivityLog() {
+            const container = document.getElementById('syncActivityLog');
+            
+            if (syncActivityLog.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 text-gray-500">
+                        <i class="fas fa-history text-3xl mb-2"></i>
+                        <p>No sync activity yet</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            const sortedLog = syncActivityLog.slice().sort((a, b) => 
+                new Date(b.timestamp) - new Date(a.timestamp)
+            ).slice(0, 20);
+            
+            container.innerHTML = sortedLog.map(log => {
+                const icon = log.success ? 'fas fa-check-circle text-green-500' : 'fas fa-times-circle text-red-500';
+                const bgColor = log.success ? 'bg-green-50' : 'bg-red-50';
+                
+                return `
+                    <div class="flex items-center space-x-3 p-3 ${bgColor} rounded-lg mb-2">
+                        <div class="flex-shrink-0">
+                            <i class="${icon}"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="text-sm font-medium text-gray-900">${log.message}</p>
+                            <p class="text-xs text-gray-500">${formatTimeAgo(log.timestamp)}</p>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Add sync log entry
+        function addSyncLog(message, success = true) {
+            const logEntry = {
+                id: 'sync_log_' + Date.now(),
+                message: message,
+                success: success,
+                timestamp: new Date().toISOString()
+            };
+            
+            syncActivityLog.unshift(logEntry);
+            
+            // Keep only last 100 entries
+            if (syncActivityLog.length > 100) {
+                syncActivityLog = syncActivityLog.slice(0, 100);
+            }
+            
+            if (currentTab === 'sync') {
+                updateSyncActivityLog();
+            }
+        }
+
+        // Clean up old tombstones to prevent database bloat
+        function cleanupOldTombstones() {
+            const thirtyDaysAgo = new Date();
+            thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+            
+            const originalCount = tombstones.length;
+            tombstones = tombstones.filter(tombstone => {
+                const deletedDate = new Date(tombstone.deletedAt);
+                return deletedDate > thirtyDaysAgo;
+            });
+            
+            const cleanedCount = originalCount - tombstones.length;
+            if (cleanedCount > 0) {
+                saveTombstones();
+                console.log(`🧹 Cleaned up ${cleanedCount} old tombstones (older than 30 days)`);
+                addSyncLog(`Cleaned up ${cleanedCount} old tombstone records`, true);
+            }
+        }
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'97f8009740d70868',t:'MTc1NzkzODAzMS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
