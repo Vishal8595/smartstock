@@ -1,5 +1,6 @@
 // StockMaster Pro - Real-Time Database Script with Permanent Delete System
 // IMPORTANT: Deploy as Web App with Execute as "Me" and Access "Anyone"
+// https://script.google.com/macros/s/AKfycbz05knIMmhw_ajEBiniZHasc6dgNeVWEf-0OikfYOYPqcgmD9WEeOJUkbtKFZtR1M99/exec
 
 function doGet(e) { 
   return handleRequest(e); 
